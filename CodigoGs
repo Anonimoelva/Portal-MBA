@@ -1,0 +1,964 @@
+// ==========================================
+// 1. CONFIGURACIÓN Y ROUTER
+// ==========================================
+const CONST_ADMIN_PASS = "MATEO2026"; 
+const CONST_ADMIN_EMAIL = "mateazul1@gmail.com"; 
+
+function doGet(e) {
+  if (e.parameter.portal === 'admin') {
+    return HtmlService.createTemplateFromFile('Admin').evaluate()
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1').setTitle('Portal MBA - Admin');
+  } else {
+    return HtmlService.createTemplateFromFile('Student').evaluate()
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1').setTitle('Portal MBA - Estudiante');
+  }
+}
+
+function loginAdmin(pass) { return pass === CONST_ADMIN_PASS; }
+function esUsuarioAdmin() { 
+  var email = Session.getActiveUser().getEmail(); 
+  return [CONST_ADMIN_EMAIL.toLowerCase()].includes(email.toLowerCase()); 
+}
+
+function obtenerUrlOficial() {
+  return ScriptApp.getService().getUrl();
+}
+
+// ==========================================
+// 2. DASHBOARD LMS (LECTURA)
+// ==========================================
+function obtenerDatosDashboard() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var hoy = new Date(); hoy.setHours(0,0,0,0);
+  var esAdmin = esUsuarioAdmin();
+
+  // --- CONFIGURACIÓN GLOBAL ---
+  var config = { titulo: "Hola, Estudiante", subtitulo: "Bienvenido al Portal", imagen: "" };
+  var sheetConfig = ss.getSheetByName('Config');
+  if (sheetConfig && sheetConfig.getLastRow() > 1) {
+      var dataConf = sheetConfig.getRange(2, 1, 1, 3).getValues()[0];
+      if(dataConf[0]) config.titulo = dataConf[0];
+      if(dataConf[1]) config.subtitulo = dataConf[1];
+      if(dataConf[2]) config.imagen = procesarUrlImagenParaWeb(dataConf[2]); 
+  }
+
+  // 1. CARGAR BASE DE DATOS DE PROFESORES
+  var infoProfesores = {};
+  var sheetProfes = ss.getSheetByName('Profesores');
+  if (sheetProfes && sheetProfes.getLastRow() > 1) {
+    var datosProfe = sheetProfes.getRange(2, 1, sheetProfes.getLastRow() - 1, 8).getValues();
+    datosProfe.forEach(p => {
+      var nombre = p[0].toString().trim();
+      if (nombre) {
+        infoProfesores[nombre] = {
+          email1: p[1], email2: p[2], pref: p[3], celular: p[4], linkedin: p[5], instagram: p[6], tiktok: p[7]
+        };
+      }
+    });
+  }
+
+  // A. ALUMNOS
+  var sheetAlumnos = ss.getSheetByName('Alumnos');
+  var listaAlumnos = []; 
+  // Nota: La lógica de cumpleaños la manejamos ahora en obtenerListaCumpleanos() para no duplicar
+  if (sheetAlumnos && sheetAlumnos.getLastRow() > 1) {
+    try {
+      var datosAlumnos = sheetAlumnos.getRange(2, 1, sheetAlumnos.getLastRow() - 1, 3).getValues();
+      listaAlumnos = datosAlumnos.map(function(fila) {
+        return (fila[1] + " " + fila[0]).trim();
+      }).filter(function(n) { return n.length > 2; });
+    } catch(e) { console.log("Error alumnos: " + e); }
+  }
+
+  // B. ANUNCIOS
+  var sheetAnuncios = ss.getSheetByName('Anuncios');
+  var anuncios = [];
+  if (sheetAnuncios && sheetAnuncios.getLastRow() > 1) {
+    var rawAnuncios = sheetAnuncios.getRange(2, 1, sheetAnuncios.getLastRow() - 1, 5).getValues();
+    anuncios = rawAnuncios.filter(function(fila) {
+      var fIni = fila[2] ? ((fila[2] instanceof Date) ? fila[2] : parseDate(fila[2])) : null;
+      var fFin = fila[3] ? ((fila[3] instanceof Date) ? fila[3] : parseDate(fila[3])) : null;
+      if (fIni) { fIni.setHours(0,0,0,0); if (fIni > hoy) return false; }
+      if (fFin) { fFin.setHours(0,0,0,0); if (fFin < hoy) return false; }
+      return true;
+    }).map(function(fila) {
+      var fIni = (fila[2] instanceof Date) ? fila[2] : parseDate(fila[2]);
+      var fFin = (fila[3] instanceof Date) ? fila[3] : parseDate(fila[3]);
+      return {
+          titulo: fila[0],
+          cuerpo: fila[1],
+          fechaTexto: formatDateDDMM(fIni) + " - " + formatDateDDMM(fFin),
+          imagen: procesarUrlImagenParaWeb(fila[4]), 
+          fechaInicioISO: fIni ? fIni.toISOString() : null 
+      };
+    });
+    anuncios.sort(function(a, b) { return (b.fechaInicioISO || "").localeCompare(a.fechaInicioISO || ""); });
+  }
+
+  // C. CURSOS
+  var sheetAct = ss.getSheetByName('Actividades');
+  var cursosStats = {};
+  if (sheetAct && sheetAct.getLastRow() > 1) {
+    var datos = sheetAct.getRange(2, 1, sheetAct.getLastRow() - 1, 14).getValues();
+    var identidadCursos = {};
+    datos.forEach(function(r) { var nombre = r[3]; if(!identidadCursos[nombre]) identidadCursos[nombre] = { tieneProfesor: false, diasUnicos: new Set() }; if(r[4] && r[4].toString().trim() !== "") identidadCursos[nombre].tieneProfesor = true; if(r[0]) identidadCursos[nombre].diasUnicos.add(r[0].toString()); });
+    
+    datos.forEach(function(fila) {
+      var fechaClase = parseDate(fila[0]); if (!fechaClase) return;
+      var nombreCurso = fila[3]; var profesor = fila[4] ? fila[4].toString() : ""; var aula = fila[5] ? fila[5].toString().trim() : ""; 
+      var indicacionesRaw = fila[10] ? fila[10].toString() : ""; 
+      var lecturaRaw = fila[11] ? fila[11].toString() : ""; 
+      var driveLink = fila[12] ? fila[12].toString() : "";
+      var videoLink = fila[13] ? fila[13].toString() : "";
+
+      var horaInicio = fila[1]; var horaFin = fila[2]; var hInicioStr = formatTime(horaInicio); var hFinStr = formatTime(horaFin); var duracionHoras = calcularDuracionEnHoras(horaInicio, horaFin); var cuentaParaHoras = (aula.length === 4) && (duracionHoras > 0 && duracionHoras < 5) && (profesor !== ""); 
+      
+      var datosExtraProfesor = null;
+      if (profesor && infoProfesores[profesor]) { datosExtraProfesor = infoProfesores[profesor]; }
+
+      var partesIndicaciones = extraerPartesInteligente(indicacionesRaw);
+      var indicacionGeneral = "";
+      if (partesIndicaciones.length > 0) { 
+          var t = partesIndicaciones[0].slice(1, -1).trim(); 
+          if(t) indicacionGeneral = t; 
+      } else if (indicacionesRaw.trim() !== "") { 
+          indicacionGeneral = indicacionesRaw.trim(); 
+      }
+
+      if (!cursosStats[nombreCurso]) { 
+        cursosStats[nombreCurso] = { 
+          nombre: nombreCurso, profesor: profesor, infoProfesor: datosExtraProfesor,
+          sumaHorasTotales: 0, sumaHorasAvance: 0, minFecha: fechaClase, maxFecha: fechaClase, 
+          sesiones: [], criteriosUnicos: {}, tieneProfesor: false, mapaLecturas: {}, drive: driveLink, esCursoOficial: false
+        }; 
+      } else { 
+        if (fechaClase < cursosStats[nombreCurso].minFecha) cursosStats[nombreCurso].minFecha = fechaClase; 
+        if (fechaClase > cursosStats[nombreCurso].maxFecha) cursosStats[nombreCurso].maxFecha = fechaClase; 
+        if (!cursosStats[nombreCurso].profesor && profesor) { cursosStats[nombreCurso].profesor = profesor; cursosStats[nombreCurso].infoProfesor = datosExtraProfesor; }
+        if (!cursosStats[nombreCurso].drive && driveLink) cursosStats[nombreCurso].drive = driveLink; 
+      }
+      
+      if (cuentaParaHoras) { cursosStats[nombreCurso].sumaHorasTotales += duracionHoras; if (fechaClase < hoy || isSameDate(fechaClase, hoy)) { cursosStats[nombreCurso].sumaHorasAvance += duracionHoras; } }
+      var esParteDeUnCurso = identidadCursos[nombreCurso] && (identidadCursos[nombreCurso].tieneProfesor === true) && (identidadCursos[nombreCurso].diasUnicos.size >= 4);
+      cursosStats[nombreCurso].esCursoOficial = esParteDeUnCurso;
+
+      if (lecturaRaw && lecturaRaw.trim() !== "") {
+          var listaLecturas = [];
+          if (lecturaRaw.startsWith('[') && lecturaRaw.endsWith(']')) { try { listaLecturas = JSON.parse(lecturaRaw); } catch(e) { listaLecturas = [{titulo: lecturaRaw}]; } } else { listaLecturas = [{ id: "", titulo: lecturaRaw, link: "" }]; }
+          listaLecturas.forEach(function(l) {
+              var key = l.id ? l.id : l.titulo; if(!key) return;
+              if (!cursosStats[nombreCurso].mapaLecturas[key]) { cursosStats[nombreCurso].mapaLecturas[key] = { id: l.id || "", texto: l.titulo || "", link: l.link || "", sesiones: [] }; }
+              var fStr = formatDateDDMM(fechaClase);
+              if (!cursosStats[nombreCurso].mapaLecturas[key].sesiones.includes(fStr)) { cursosStats[nombreCurso].mapaLecturas[key].sesiones.push(fStr); }
+          });
+      }
+
+      var entregablesArray = []; var entregableStr = fila[7];
+      if (entregableStr && entregableStr.toString().trim() !== "") {
+        var eList = entregableStr.toString().split(','); var aList = fila[8] ? fila[8].toString().split(',') : []; var pList = fila[9] ? fila[9].toString().split(',') : [];
+        for (var i = 0; i < eList.length; i++) {
+           var nombreEnt = eList[i].trim(); var grupoEnt = aList[i] ? aList[i].trim() : "Otros"; var pesoEnt = pList[i] ? pList[i].trim() : "-"; var infoExtra = "";
+           if (partesIndicaciones.length > (i + 1)) { 
+               var t = partesIndicaciones[i+1].slice(1, -1).trim(); 
+               if(t) infoExtra = t; 
+           }
+           entregablesArray.push({ nombre: nombreEnt, grupo: grupoEnt, peso: pesoEnt, info: infoExtra });
+           if (grupoEnt !== "Otros" && pesoEnt !== "-") { cursosStats[nombreCurso].criteriosUnicos[grupoEnt] = pesoEnt; }
+        }
+      }
+      cursosStats[nombreCurso].sesiones.push({ fecha: formatDateDDMM(fechaClase), fechaRaw: fechaClase.getTime(), hInicio: hInicioStr, hFin: hFinStr, tema: fila[6] || "Sesión Regular", aula: aula, indicaciones: indicacionGeneral, lectura: lecturaRaw, entregables: entregablesArray, video: videoLink });
+    });
+  }
+
+  var listaCursos = Object.values(cursosStats).map(function(c) {
+    var estado = 'en_curso'; if (c.sumaHorasAvance === 0) estado = 'pendiente'; else if (c.sumaHorasAvance >= c.sumaHorasTotales && c.sumaHorasTotales > 0) estado = 'terminado';
+    var porcentajeAvance = (c.sumaHorasTotales > 0) ? Math.round((c.sumaHorasAvance / c.sumaHorasTotales) * 100) : 0;
+    var maxFaltasSesiones = Math.floor((c.sumaHorasTotales * 0.20) / 4);
+    var listaCriterios = Object.keys(c.criteriosUnicos).map(function(k){ return { agrupador: k, peso: c.criteriosUnicos[k] }; });
+    var bibliografiaArr = Object.values(c.mapaLecturas);
+    bibliografiaArr.sort(function(a, b) { if (a.id && b.id) return a.id.localeCompare(b.id, undefined, {numeric: true}); if (a.id) return -1; if (b.id) return 1; return a.texto.localeCompare(b.texto); });
+    c.sesiones.sort(function(a, b) { return a.fechaRaw - b.fechaRaw; });
+    return { nombre: c.nombre, profesor: c.profesor, infoProfesor: c.infoProfesor, estado: estado, horasTotales: c.sumaHorasTotales.toFixed(1).replace('.0',''), horasAvance: c.sumaHorasAvance.toFixed(1).replace('.0',''), porcentaje: porcentajeAvance, color: obtenerColorPorCurso(c.nombre), rangoFechas: formatDateDDMM(c.minFecha) + " - " + formatDateDDMM(c.maxFecha), sesiones: c.sesiones, criterios: listaCriterios, esCurso: c.esCursoOficial, maxFaltas: maxFaltasSesiones, drive: c.drive, bibliografia: bibliografiaArr };
+  });
+
+  // QA
+  var sheetQA = ss.getSheetByName('Consultas');
+  var listaQA = [];
+  if (sheetQA && sheetQA.getLastRow() > 1) {
+    var datosQA = sheetQA.getRange(2, 1, sheetQA.getLastRow() - 1, 8).getValues();
+    listaQA = datosQA.map(function(fila, index) { return { fila: fila, index: index + 2 }; }).filter(function(item) {
+      return (item.fila[3] == "Atendida" && item.fila[4] == "Si" && item.fila[5] != "");
+    }).map(function(item) {
+      var f = item.fila;
+      return { id: item.index, pregunta: f[2], respuesta: f[5], imagen: procesarUrlImagenParaWeb(f[6]), votos: f[7] || 0 };
+    });
+  }
+  
+  // RETORNO COMPLETO (Aquí se incluyen los cumpleaños)
+  return { 
+      alumnos: listaAlumnos, 
+      anuncios: anuncios, 
+      cursos: listaCursos, 
+      qa: listaQA, 
+      isAdmin: esAdmin, 
+      config: config, 
+      cumpleanos: obtenerListaCumpleanos() // <--- Función recuperada y ejecutada
+  };
+}
+
+// ==========================================
+// 3. FUNCIONES DE ADMIN
+// ==========================================
+function guardarConfiguracionAdmin(titulo, subtitulo, imagen) {
+  if (!esUsuarioAdmin()) return "No autorizado";
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Config');
+  if (!sheet) {
+      sheet = ss.insertSheet('Config');
+      sheet.appendRow(['BienvenidaTitulo', 'BienvenidaSubtitulo', 'BienvenidaImagen']);
+      sheet.appendRow(['Hola, Estudiante', 'Bienvenido al Portal', '']);
+  }
+  sheet.getRange(2, 1, 1, 3).setValues([[titulo, subtitulo, imagen]]);
+  return "OK";
+}
+
+function obtenerConfiguracionAdmin() {
+  if (!esUsuarioAdmin()) return null;
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Config');
+  if (!sheet) return { titulo: "", subtitulo: "", imagen: "" };
+  var data = sheet.getRange(2, 1, 1, 3).getValues()[0];
+  return { titulo: data[0], subtitulo: data[1], imagen: data[2] };
+}
+
+function obtenerTodasPreguntasAdmin() {
+  if (!esUsuarioAdmin()) return [];
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Consultas'); if (!sheet || sheet.getLastRow() < 2) return [];
+  var datos = sheet.getRange(2, 1, sheet.getLastRow() - 1, 8).getValues();
+  return datos.map(function(fila, i) { return { rowIndex: i + 2, fecha: formatDateDDMM(fila[0]), alumno: fila[1], pregunta: fila[2], estado: fila[3], mostrar: fila[4], respuesta: fila[5] }; }).reverse();
+}
+
+function guardarRespuestaAdmin(rowIndex, respuestaTexto, esPublico) {
+  if (!esUsuarioAdmin()) return "No autorizado";
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Consultas');
+  sheet.getRange(rowIndex, 6).setValue(respuestaTexto); 
+  sheet.getRange(rowIndex, 4).setValue('Atendida'); 
+  sheet.getRange(rowIndex, 5).setValue(esPublico ? 'Si' : 'No');
+  if (esPublico) {
+      try {
+        var preguntaOriginal = sheet.getRange(rowIndex, 3).getValue();
+        var suscriptores = obtenerCorreosSuscriptores();
+        var portalUrl = obtenerUrlOficial();
+        if (suscriptores.length > 0) {
+           var asunto = "💬 Nueva Consulta Resuelta - Portal MBA";
+           var respuestaHtml = convertirTextoConLinks(respuestaTexto).replace(/\n/g, '<br>');
+           var cuerpoHTML = `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;"><h2 style="color: #0d6efd; border-bottom: 2px solid #0d6efd; padding-bottom: 10px;">Consulta Resuelta</h2><div style="background-color: #f8f9fa; border-left: 4px solid #6c757d; padding: 15px; margin-bottom: 15px;"><strong>❓ Pregunta:</strong><br><i>"${preguntaOriginal}"</i></div><div style="background-color: #e7f1ff; border-left: 4px solid #0d6efd; padding: 15px;"><strong>✅ Respuesta:</strong><br>${respuestaHtml}</div><hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;"><div style="font-size: 12px; color: #999; text-align: center;"><p>Recibes este mensaje porque estás suscrito a las notificaciones del Portal MBA.</p><p><a href="${portalUrl}" style="color: #0d6efd; font-weight: bold; text-decoration: none;">🌐 Ingresar al Portal</a></p><p style="margin-top:10px; font-style:italic;">Si deseas ya no estar suscrito, deja tu solicitud en el portal de consultas.</p></div></div>`;
+           MailApp.sendEmail({ to: CONST_ADMIN_EMAIL, bcc: suscriptores.join(','), subject: asunto, htmlBody: cuerpoHTML });
+        }
+      } catch(e) { console.log("Error email consulta: " + e); }
+  }
+  return "OK";
+}
+
+function obtenerListaAnunciosAdmin() {
+  if (!esUsuarioAdmin()) return [];
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Anuncios'); if (!sheet || sheet.getLastRow() < 2) return [];
+  var datos = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
+  return datos.map(function(fila, i) { var fIniIso = fila[2] ? formatDateISO(parseDate(fila[2])) : ""; var fFinIso = fila[3] ? formatDateISO(parseDate(fila[3])) : ""; return { rowIndex: i + 2, titulo: fila[0], cuerpo: fila[1], inicio: fIniIso, fin: fFinIso, imagen: fila[4] }; });
+}
+
+function guardarAnuncioAdmin(rowIndex, titulo, cuerpo, fechaInicio, fechaFin, urlImagen) {
+  if (!esUsuarioAdmin()) return "No autorizado";
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Anuncios');
+  if (!sheet) { sheet = ss.insertSheet('Anuncios'); sheet.appendRow(['Titulo', 'Cuerpo', 'FechaInicio', 'FechaFin', 'Imagen']); }
+  var fila = parseInt(rowIndex); 
+  var inicio;
+  if (fechaInicio && typeof fechaInicio === 'string' && fechaInicio.includes('-')) {
+      var p = fechaInicio.split('-'); inicio = new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
+  } else { inicio = new Date(); }
+  var fin = "";
+  if (fechaFin && typeof fechaFin === 'string' && fechaFin.includes('-')) {
+      var p = fechaFin.split('-'); fin = new Date(p[0], p[1] - 1, p[2], 12, 0, 0);
+  }
+  if (fila && fila > 0) {
+      if (fila <= sheet.getLastRow()) { sheet.getRange(fila, 1, 1, 5).setValues([[titulo, cuerpo, inicio, fin, urlImagen]]); } else { return "Error: Fila no encontrada"; }
+  } else {
+      sheet.appendRow([titulo, cuerpo, inicio, fin, urlImagen]);
+  }
+  try {
+      if (!fila || fila === 0) {
+          var suscriptores = obtenerCorreosSuscriptores();
+          var portalUrl = obtenerUrlOficial();
+          if (suscriptores.length > 0) {
+              var asunto = "📢 Nuevo Anuncio - Portal MBA: " + titulo;
+              var cuerpoConLinks = convertirTextoConLinks(cuerpo).replace(/\n/g, '<br>');
+              var imgUrl = procesarUrlImagenParaEmail(urlImagen);
+              var imgTag = imgUrl ? `<div style="text-align:center; margin-top:15px;"><img src="${imgUrl}" style="max-width:100%; border-radius:8px; border:1px solid #ddd;"></div>` : '';
+              var cuerpoHTML = `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333;"><h2 style="color: #dc3545; border-bottom: 2px solid #dc3545; padding-bottom: 10px;">${titulo}</h2><p>${cuerpoConLinks}</p>${imgTag}<hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;"><div style="font-size: 12px; color: #999; text-align: center;"><p>Recibes este mensaje porque estás suscrito a las notificaciones del Portal MBA.</p><p><a href="${portalUrl}" style="color: #0d6efd; font-weight: bold; text-decoration: none;">🌐 Ingresar al Portal</a></p></div></div>`;
+              MailApp.sendEmail({ to: CONST_ADMIN_EMAIL, bcc: suscriptores.join(','), subject: asunto, htmlBody: cuerpoHTML });
+          }
+      }
+  } catch(e) { console.log("Error email anuncio: " + e); }
+  return "OK";
+}
+
+function obtenerListaProfesoresAdmin() {
+  if (!esUsuarioAdmin()) return [];
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Profesores'); if (!sheet || sheet.getLastRow() < 2) return [];
+  var datos = sheet.getRange(2, 1, sheet.getLastRow() - 1, 8).getValues(); 
+  return datos.map(function(r, i) { return { rowIndex: i + 2, nombre: r[0], email1: r[1], email2: r[2], pref: r[3], celular: r[4], linkedin: r[5], instagram: r[6], tiktok: r[7] }; });
+}
+function guardarProfesorAdmin(rowIndex, nombre, e1, e2, pref, cel, lin, ins, tik) {
+  if (!esUsuarioAdmin()) return "No autorizado";
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Profesores');
+  if(!sheet) { sheet = ss.insertSheet('Profesores'); sheet.appendRow(['Nombre','Email 1','Email 2','Preferido','Celular','Linkedin','Instagram','TikTok']); }
+  var rowData = [nombre, e1, e2, pref, cel, lin, ins, tik];
+  if(rowIndex == 0) { sheet.appendRow(rowData); } else { sheet.getRange(rowIndex, 1, 1, 8).setValues([rowData]); }
+  return "OK";
+}
+function borrarProfesorAdmin(rowIndex) {
+  if (!esUsuarioAdmin()) return "No autorizado"; var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Profesores'); sheet.deleteRow(rowIndex); return "OK";
+}
+
+function obtenerCursosUnicosAdmin() {
+  if (!esUsuarioAdmin()) return [];
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Actividades'); if (!sheet) return [];
+  var data = sheet.getRange(2, 4, sheet.getLastRow() - 1, 1).getValues(); 
+  var cursos = {};
+  data.forEach(function(row) { if(row[0]) cursos[row[0]] = true; });
+  return Object.keys(cursos).sort();
+}
+function obtenerSesionesCursoAdmin(nombreCurso) {
+  if (!esUsuarioAdmin()) return [];
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Actividades');
+  var datos = sheet.getRange(2, 1, sheet.getLastRow() - 1, 14).getValues();
+  var sesiones = [];
+  datos.forEach(function(fila, i) {
+    if (fila[3] === nombreCurso) {
+      var rawInd = fila[10] ? fila[10].toString() : "";
+      var partesIndicaciones = extraerPartesInteligente(rawInd);
+      var general = ""; var notasEspecificas = [];
+      if (partesIndicaciones.length > 0) { 
+          general = partesIndicaciones[0].slice(1, -1).trim(); 
+          for(var k=1; k<partesIndicaciones.length; k++) { notasEspecificas.push(partesIndicaciones[k].slice(1, -1).trim()); } 
+      } else { general = rawInd.trim(); }
+
+      var ents = fila[7] ? fila[7].toString().split(',') : []; var grps = fila[8] ? fila[8].toString().split(',') : []; var psos = fila[9] ? fila[9].toString().split(',') : [];
+      var entregablesObj = [];
+      for(var j=0; j<ents.length; j++) { var n = ents[j].trim(); if(n) { entregablesObj.push({ nombre: n, grupo: grps[j] ? grps[j].trim() : "", peso: psos[j] ? psos[j].trim() : "", nota: notasEspecificas[j] || "" }); } }
+      var lecturaStr = fila[11] ? fila[11].toString() : ""; var listaLecturas = [];
+      if (lecturaStr.startsWith('[') && lecturaStr.endsWith(']')) { try { listaLecturas = JSON.parse(lecturaStr); } catch(e) { listaLecturas = []; } } else if (lecturaStr.trim() !== "") { listaLecturas = [{ id: "", titulo: lecturaStr, link: "" }]; }
+      sesiones.push({ rowIndex: i + 2, fecha: formatDateISO(parseDate(fila[0])) || "", hIni: formatTime(fila[1]) || "", hFin: formatTime(fila[2]) || "", curso: fila[3], profesor: fila[4] || "", aula: fila[5] || "", tema: fila[6] || "", lectura: listaLecturas, drive: fila[12] || "", video: fila[13] || "", indGeneral: general, listaEntregables: entregablesObj });
+    }
+  });
+  return sesiones;
+}
+function guardarActividadAdmin(rowIndex, fecha, hIni, hFin, curso, prof, aula, tema, lecturasJson, drive, video, general, entregablesJson) {
+  if (!esUsuarioAdmin()) return "No autorizado";
+  var ss = SpreadsheetApp.getActiveSpreadsheet(); var sheet = ss.getSheetByName('Actividades');
+  var listaEnt = JSON.parse(entregablesJson); var strNombres = []; var strGrupos = []; var strPesos = []; var strNotasExtras = "";
+  if (listaEnt.length > 0) { listaEnt.forEach(function(e) { strNombres.push(e.nombre); strGrupos.push(e.grupo); strPesos.push(e.peso); strNotasExtras += e.nota ? (" [" + e.nota + "]") : " []"; }); }
+  var finalIndicaciones = general ? "[" + general + "]" : (listaEnt.length > 0 ? "[]" : ""); finalIndicaciones += strNotasExtras;
+  var fechaDate = parseDate(fecha); var rowData = [fechaDate, hIni, hFin, curso, prof, aula, tema, strNombres.join(", "), strGrupos.join(", "), strPesos.join(", "), finalIndicaciones, lecturasJson, drive, video];
+  if (parseInt(rowIndex) === 0) { sheet.appendRow(rowData); } else { sheet.getRange(rowIndex, 1, 1, 14).setValues([rowData]); }
+  return "OK";
+}
+
+// ==========================================
+// 4. SUSCRIPCIONES Y UTILS (GLOBALES)
+// ==========================================
+// ==========================================
+// 4. SUSCRIPCIONES Y UTILS (GLOBALES) - VERSIÓN CON LOG HISTÓRICO
+// ==========================================
+
+function obtenerCorreosSuscriptores() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Suscripciones');
+  if (!sheet) return [];
+  
+  var datos = sheet.getDataRange().getValues();
+  var correos = [];
+  // Recorremos buscando solo los que están 'Activo' en la columna C
+  for (var i = 1; i < datos.length; i++) {
+    if (datos[i][2] === 'Activo') {
+      correos.push(datos[i][0]);
+    }
+  }
+  return correos;
+}
+
+// ==========================================
+// 4. SUSCRIPCIONES Y UTILS (GLOBALES) - MODELO LOG (SIEMPRE AGREGA FILA)
+// ==========================================
+
+
+// --- FUNCIÓN CORREGIDA CON ENVÍO DE BIENVENIDA ---
+function gestionarSuscripcion(email, accion) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Suscripciones');
+  
+  if (!sheet) {
+     sheet = ss.insertSheet('Suscripciones');
+     sheet.appendRow(['Email', 'FechaAlta', 'Estado']);
+  }
+  
+  // 1. LOG: Siempre agregamos fila nueva (Event Sourcing)
+  var fecha = new Date();
+  var estado = (accion === 'suscribir') ? 'Activo' : 'Desuscripción';
+  
+  sheet.appendRow([email, fecha, estado]);
+  
+  // 2. CORREO DE BIENVENIDA (Solo si se está suscribiendo)
+  if (accion === 'suscribir') {
+      try {
+          var portalUrl = obtenerUrlOficial();
+          var asunto = "🎉 Bienvenido al Portal MBA - Notificaciones Activadas";
+          var cuerpoHTML = `
+            <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
+                <div style="background-color: #0d6efd; padding: 20px; text-align: center; border-radius: 8px 8px 0 0;">
+                    <h2 style="color: #ffffff; margin: 0;">¡Notificaciones Activadas!</h2>
+                    <p style="color: #e0e0e0; margin: 5px 0 0 0;">Portal MBA</p>
+                </div>
+                <div style="padding: 20px; border: 1px solid #ddd; border-top: none; border-radius: 0 0 8px 8px;">
+                    <p>Hola,</p>
+                    <p>Has confirmado tu suscripción correctamente. A partir de ahora recibirás en este correo:</p>
+                    <ul style="color: #555;">
+                        <li>📅 Resúmenes de tu agenda quincenal.</li>
+                        <li>⚠️ Alertas de entregables pendientes.</li>
+                        <li>📢 Anuncios importantes de la delegatura.</li>
+                    </ul>
+                    <p style="text-align: center; margin: 30px 0;">
+                        <a href="${portalUrl}" style="background-color: #0d6efd; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 50px; font-weight: bold; display: inline-block;">Ir al Portal</a>
+                    </p>
+                    <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+                    <p style="font-size: 11px; color: #999; text-align: center;">Si deseas darte de baja, puedes hacerlo en cualquier momento tocando la campana en el portal.</p>
+                </div>
+            </div>`;
+
+          MailApp.sendEmail({
+              to: email,
+              subject: asunto,
+              htmlBody: cuerpoHTML
+          });
+      } catch (e) {
+          console.log("Error enviando email bienvenida: " + e.toString());
+          // No detenemos el flujo, aunque falle el correo, el registro en Excel ya se hizo.
+      }
+      return "SUSCRITO";
+  } else {
+      return "DESUSCRITO";
+  }
+}
+
+function verificarEstadoSuscripcion(email) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Suscripciones');
+  if (!sheet) return false;
+  
+  var datos = sheet.getDataRange().getValues();
+  var estadoActual = "Inactivo"; // Por defecto
+  
+  // Recorremos TODA la hoja de arriba a abajo.
+  // Como leemos en orden cronológico, el último valor encontrado sobrescribe a los anteriores.
+  for (var i = 1; i < datos.length; i++) {
+    var rowEmail = datos[i][0].toString().toLowerCase();
+    var rowEstado = datos[i][2];
+    
+    if (rowEmail === email.toString().toLowerCase()) {
+      estadoActual = rowEstado;
+    }
+  }
+  
+  // Consideramos suscrito si el ÚLTIMO estado registrado es 'Activo' o 'Suscripción'
+  return (estadoActual === 'Activo' || estadoActual === 'Suscripción');
+}
+
+function obtenerCorreosSuscriptores() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Suscripciones');
+  if (!sheet) return [];
+  
+  var datos = sheet.getDataRange().getValues();
+  var mapaEstados = {}; // Objeto para guardar el último estado de cada email
+  
+  // 1. Barrido secuencial para determinar el estado final de cada persona
+  for (var i = 1; i < datos.length; i++) {
+    var email = datos[i][0].toString().toLowerCase().trim();
+    var estado = datos[i][2];
+    if (email) {
+      mapaEstados[email] = estado; // Sobrescribe estados anteriores
+    }
+  }
+  
+  // 2. Filtrar solo los que quedaron como Activos
+  var correosActivos = [];
+  for (var email in mapaEstados) {
+    var estadoFinal = mapaEstados[email];
+    if (estadoFinal === 'Activo' || estadoFinal === 'Suscripción') {
+      correosActivos.push(email);
+    }
+  }
+  
+  return correosActivos;
+}
+
+// ... (El resto de tus funciones como obtenerDatosCalendario, votarPregunta, etc. se mantienen igual) ...
+// Asegúrate de no borrar las funciones de abajo (obtenerDatosCalendario, guardarConsulta, etc.)
+
+function obtenerDatosCalendario() { 
+  try { 
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var eventos = [];
+    var hoy = new Date();
+    var anioActual = hoy.getFullYear();
+
+    // --- 1. ACTIVIDADES ACADÉMICAS ---
+    var sheet = ss.getSheetByName('Actividades'); 
+    if (sheet && sheet.getLastRow() > 1) { 
+      var datos = sheet.getRange(2, 1, sheet.getLastRow() - 1, 14).getValues(); 
+      
+      // Lógica de colores de cursos
+      var identidadCursos = {};
+      datos.forEach(function(r) { var nombre = r[3]; if(!identidadCursos[nombre]) identidadCursos[nombre] = { tieneProfesor: false, diasUnicos: new Set() }; if(r[4] && r[4].toString().trim() !== "") identidadCursos[nombre].tieneProfesor = true; if(r[0]) identidadCursos[nombre].diasUnicos.add(r[0].toString()); });
+
+      for (var i = 0; i < datos.length; i++) { 
+        var fila = datos[i]; 
+        var fechaBase = parseDate(fila[0]); 
+        if (!fechaBase) continue; 
+        
+        var titulo = fila[3]; 
+        var tema = fila[6]; 
+        var info = identidadCursos[titulo];
+        var esCursoGlobal = info && (info.tieneProfesor === true) && (info.diasUnicos.size >= 4);
+        var colorEvento = esCursoGlobal ? obtenerColorPorCurso(titulo) : '#6f42c1'; 
+
+        // Props extra
+        var entregablesStr = fila[7] ? fila[7].toString() : "";
+        var lecturaRaw = fila[11] ? fila[11].toString() : "";
+        var lecturasLimpio = [];
+        try { if (lecturaRaw.startsWith('[')) lecturasLimpio = JSON.parse(lecturaRaw); else if(lecturaRaw) lecturasLimpio = [{titulo: lecturaRaw}]; } catch(e){}
+        
+        var videoLink = fila[13] ? fila[13].toString() : "";
+        var indicacionesRaw = fila[10] ? fila[10].toString() : "";
+
+        eventos.push({ 
+          title: titulo, 
+          start: combinarFechaHora(fechaBase, fila[1]), 
+          end: combinarFechaHora(fechaBase, fila[2]), 
+          extendedProps: { 
+            profesor: fila[4], aula: fila[5], tema: tema, 
+            entregables: entregablesStr, lecturas: lecturasLimpio, 
+            indicaciones: indicacionesRaw, video: videoLink,
+            esCumpleanos: false // Marcador para el frontend
+          }, 
+          color: colorEvento 
+        }); 
+      } 
+    }
+
+    // --- 2. CUMPLEAÑOS (NUEVO BLOQUE) ---
+    var sheetAlumnos = ss.getSheetByName('Alumnos');
+    if (sheetAlumnos && sheetAlumnos.getLastRow() > 1) {
+       var dataAlumnos = sheetAlumnos.getRange(2, 1, sheetAlumnos.getLastRow() - 1, 3).getValues();
+       
+       dataAlumnos.forEach(function(fila) {
+          var apellidos = fila[0];
+          var nombres = fila[1];
+          var fechaNac = parseDate(fila[2]); 
+          
+          if (fechaNac) {
+             var mes = fechaNac.getMonth();
+             var dia = fechaNac.getDate();
+             
+             // Generamos el evento para el año actual y el siguiente (para cubrir cambios de año)
+             [anioActual, anioActual + 1].forEach(function(anio) {
+                 var f = new Date(anio, mes, dia);
+                 eventos.push({
+                   title: "🎂 " + nombres.split(" ")[0] + " " + apellidos.split(" ")[0], // Nombre corto
+                   start: formatDateISO(f), // Formato YYYY-MM-DD
+                   allDay: true,
+                   color: "#ffc107", // Amarillo
+                   textColor: "#000000",
+                   extendedProps: { esCumpleanos: true }
+                 });
+             });
+          }
+       });
+    }
+
+    return eventos; 
+  } catch (e) { 
+    console.log(e); 
+    return []; 
+  } 
+}
+
+// ==========================================
+// 5. HELPERS (PARSER INTELIGENTE Y URLS)
+// ==========================================
+function extraerPartesInteligente(texto) {
+  if (!texto) return [];
+  var partes = [];
+  var nivel = 0;
+  var inicio = -1;
+  for (var i = 0; i < texto.length; i++) {
+    if (texto[i] === '[') {
+      if (nivel === 0) inicio = i;
+      nivel++;
+    } else if (texto[i] === ']') {
+      if (nivel > 0) nivel--;
+      if (nivel === 0 && inicio !== -1) {
+        partes.push(texto.substring(inicio, i + 1));
+        inicio = -1;
+      }
+    }
+  }
+  return partes;
+}
+
+// --- FUNCIÓN MEJORADA PARA IMÁGENES DE DRIVE ---
+function procesarUrlImagenParaWeb(url) {
+  if (!url || !url.includes('drive.google.com')) return url;
+  var id = "";
+  try {
+    if (url.includes('/file/d/')) {
+      id = url.split('/file/d/')[1].split('/')[0];
+    } else if (url.includes('/d/')) {
+      id = url.split('/d/')[1].split('/')[0];
+    } else if (url.includes('id=')) {
+      id = url.split('id=')[1].split('&')[0];
+    }
+  } catch(e) {}
+  return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w800" : url;
+}
+
+function procesarUrlImagenParaEmail(url) {
+  if (!url || !url.includes('drive.google.com')) return url;
+  var id = "";
+  try {
+    if (url.includes('/file/d/')) {
+      id = url.split('/file/d/')[1].split('/')[0];
+    } else if (url.includes('/d/')) {
+      id = url.split('/d/')[1].split('/')[0];
+    } else if (url.includes('id=')) {
+      id = url.split('id=')[1].split('&')[0];
+    }
+  } catch(e) {}
+  return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w600" : url;
+}
+
+function convertirTextoConLinks(text) { if (!text) return ""; var urlRegex = /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|])/ig; return text.replace(urlRegex, function(url) { return '<a href="' + url + '" target="_blank" style="color:#0d6efd; text-decoration:underline;">' + url + '</a>'; }); }
+function calcularDuracionEnHoras(inicio, fin) { var dIni = normalizarHora(inicio); var dFin = normalizarHora(fin); if (!dIni || !dFin) return 0; var diffMs = dFin - dIni; var horas = diffMs / (1000 * 60 * 60); return horas > 0 ? horas : 0; }
+function normalizarHora(val) { if (!val) return null; if (val instanceof Date) { var base = new Date(2000, 0, 1); base.setHours(val.getHours(), val.getMinutes(), 0, 0); return base; } if (typeof val === 'string' && val.includes(':')) { var p = val.split(':'); var base = new Date(2000, 0, 1); base.setHours(parseInt(p[0]), parseInt(p[1]), 0, 0); return base; } return null; }
+function parseDate(input) { if (!input) return null; if (input instanceof Date) return input; if (typeof input === 'string') { var parts = input.trim().replace(/\//g, '-').split('-'); if (parts.length === 3) { if (parts[0].length === 4) return new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2])); if (parts[2].length === 4) return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0])); } } return null; }
+function formatTime(obj) { if (!obj) return ""; if (obj instanceof Date) { return ("0" + obj.getHours()).slice(-2) + ":" + ("0" + obj.getMinutes()).slice(-2); } var s = obj.toString().trim(); if (s.match(/^\d{1,2}:\d{2}$/)) { var p = s.split(':'); return ("0" + p[0]).slice(-2) + ":" + p[1]; } return s; }
+function obtenerColorPorCurso(nombre) { if (!nombre) return '#6c757d'; var paleta = ['#0d6efd', '#198754', '#dc3545', '#6610f2', '#fd7e14', '#0dcaf0', '#d63384', '#20c997', '#ffc107', '#343a40', '#6c757d', '#007bff', '#28a745', '#17a2b8']; var hash = 0; for (var i = 0; i < nombre.length; i++) hash = nombre.charCodeAt(i) + ((hash << 5) - hash); return paleta[Math.abs(hash % paleta.length)]; }
+function formatDateDDMM(dateObj) { if (!dateObj) return ""; var dia = ("0" + dateObj.getDate()).slice(-2); var mes = ("0" + (dateObj.getMonth() + 1)).slice(-2); return dia + "/" + mes; }
+function formatDateISO(dateObj) { if (!dateObj) return ""; var dia = ("0" + dateObj.getDate()).slice(-2); var mes = ("0" + (dateObj.getMonth() + 1)).slice(-2); var anio = dateObj.getFullYear(); return anio + "-" + mes + "-" + dia; }
+function combinarFechaHora(f, h) { var n = new Date(f); if (h instanceof Date) { n.setHours(h.getHours(), h.getMinutes()); } else if (typeof h === 'string' && h.includes(':')) { var p = h.split(':'); n.setHours(p[0], p[1]); } else { n.setHours(8, 0); } return n.toISOString(); }
+function isSameDate(d1, d2) { return d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate(); }
+
+// --- FUNCIÓN CORREGIDA Y MOVIDA FUERA ---
+function borrarActividadAdmin(rowIndex) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName("Actividades"); 
+    if (!sheet) return "Error: No se encontró la hoja Actividades";
+    
+    var fila = parseInt(rowIndex);
+    if (fila <= 1) return "Error: No se puede borrar el encabezado o fila 0";
+    if (fila > sheet.getLastRow()) return "Error: La fila " + fila + " no existe (ya fue borrada).";
+
+    sheet.deleteRow(fila);
+    SpreadsheetApp.flush(); 
+    Utilities.sleep(300);
+    return "OK";
+  } catch(e) {
+    return "Error crítico: " + e.toString();
+  }
+}
+
+// --- FUNCIÓN CORREGIDA Y MOVIDA FUERA ---
+function obtenerListaCumpleanos() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName("Alumnos");
+  if (!sheet) return [];
+  
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  
+  var data = sheet.getRange(2, 1, lastRow - 1, 3).getValues();
+  var lista = [];
+  
+  data.forEach(function(fila) {
+    var apellidos = fila[0];
+    var nombres = fila[1];
+    var fechaRaw = fila[2];
+    
+    if (fechaRaw) {
+      try {
+        var fechaObj = new Date(fechaRaw);
+        var dia = ("0" + fechaObj.getDate()).slice(-2);
+        var mes = ("0" + (fechaObj.getMonth() + 1)).slice(-2);
+        lista.push({ nombre: nombres + " " + apellidos, fecha: dia + "/" + mes });
+      } catch(e) {}
+    }
+  });
+  return lista;
+  
+}
+
+// ==========================================
+// FUNCIÓN MAESTRA (GENERA EL HTML PARA AMBOS)
+// ==========================================
+function generarHtmlResumen(diasRango) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var hoy = new Date(); 
+  hoy.setHours(0,0,0,0); 
+  
+  var limite = new Date(hoy); 
+  limite.setDate(hoy.getDate() + diasRango); 
+  
+  // 1. PROCESAR ACTIVIDADES
+  var sheetAct = ss.getSheetByName('Actividades'); 
+  var actividadesHTML = ""; 
+  var hayActividades = false;
+
+  if (sheetAct && sheetAct.getLastRow() > 1) {
+    var datos = sheetAct.getRange(2, 1, sheetAct.getLastRow() - 1, 14).getValues(); 
+    datos.sort(function(a,b){ return parseDate(a[0]) - parseDate(b[0]); });
+
+    datos.forEach(function(fila) {
+      var fecha = parseDate(fila[0]);
+      if (fecha) { 
+        fecha.setHours(0,0,0,0); 
+        if (fecha >= hoy && fecha <= limite) { 
+          hayActividades = true; 
+          
+          var diasSemana = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+          var diaSemana = diasSemana[fecha.getDay()]; 
+          var fechaStr = formatDateDDMM(fecha); 
+          var hIni = formatTime(fila[1]);
+          var hFin = formatTime(fila[2]);
+          var curso = fila[3]; 
+          var aula = fila[5] ? fila[5].toString().trim() : "Virtual"; 
+          var tema = fila[6]; 
+          var entregable = fila[7]; 
+          var indicaciones = fila[10]; 
+          var lecturaRaw = fila[11];   
+          
+          var estiloAlerta = entregable ? "color: #dc3545; font-weight: bold;" : "color: #212529;"; 
+          var iconoEnt = entregable ? "⚠️ ENTREGA: " : ""; 
+
+          // --- MEJORA: LECTURAS EN LISTA ORDENADA ---
+          var bloqueLecturas = "";
+          if (lecturaRaw && lecturaRaw.toString().trim() !== "") {
+             var textoLec = lecturaRaw.toString();
+             var itemsLec = "";
+             
+             // Caso 1: JSON (Formato nuevo estructurado)
+             if (textoLec.startsWith('[') && textoLec.includes('link')) {
+                 try {
+                    var arrLec = JSON.parse(textoLec);
+                    itemsLec = arrLec.map(l => {
+                        var titulo = l.titulo || "Lectura";
+                        var enlace = l.link ? `<a href="${l.link}" style="color:#0d6efd; text-decoration:underline;">${titulo}</a>` : titulo;
+                        return `<li style="margin-bottom: 2px;">${enlace}</li>`;
+                    }).join('');
+                 } catch(e) { itemsLec = `<li>${textoLec}</li>`; }
+             } 
+             // Caso 2: Texto plano (Formato antiguo)
+             else {
+                 var lecConLinks = convertirTextoConLinks(textoLec);
+                 itemsLec = `<li style="margin-bottom: 2px;">${lecConLinks}</li>`;
+             }
+             
+             // Envolvemos en una lista HTML
+             bloqueLecturas = `
+             <div style="font-size: 13px; color: #198754; margin-top: 8px;">
+                 📖 <strong>Lecturas:</strong>
+                 <ul style="margin-top: 2px; margin-bottom: 0; padding-left: 20px;">
+                    ${itemsLec}
+                 </ul>
+             </div>`;
+          }
+
+          // NOTAS
+          // --- PROCESAR NOTAS (LIMPIEZA Y LISTA) ---
+          var bloqueNotas = "";
+          if (indicaciones && indicaciones.toString().trim() !== "") {
+              // 1. Limpieza: Quitamos corchetes "[" y "]" y espacios extra
+              var textoLimpio = indicaciones.toString().replace(/\[/g, '').replace(/\]/g, '').trim();
+              
+              // 2. Verificamos si tiene viñetas "●" para hacer una lista
+              if (textoLimpio.includes('●')) {
+                  // Separamos por el punto, filtramos vacíos y creamos LIs
+                  var items = textoLimpio.split('●')
+                      .map(function(s) { return s.trim(); })
+                      .filter(function(s) { return s !== ""; });
+                  
+                  if (items.length > 0) {
+                      var listaHtml = items.map(function(item) {
+                          return `<li style="margin-bottom: 3px;">${convertirTextoConLinks(item)}</li>`;
+                      }).join('');
+                      
+                      bloqueNotas = `
+                      <div style="font-size: 13px; color: #6c757d; margin-top: 8px; border-top: 1px dashed #e0e0e0; padding-top: 6px;">
+                          <strong style="color: #495057;">📝 Notas:</strong>
+                          <ul style="margin-top: 4px; margin-bottom: 0; padding-left: 20px; color: #555;">
+                              ${listaHtml}
+                          </ul>
+                      </div>`;
+                  }
+              } else {
+                  // Caso: Es una nota simple sin viñetas
+                  if (textoLimpio !== "") {
+                      bloqueNotas = `<div style="font-size: 13px; color: #6c757d; margin-top: 6px; font-style: italic; border-top: 1px dashed #e0e0e0; padding-top: 4px;">
+                          📝 <strong>Nota:</strong> ${convertirTextoConLinks(textoLimpio)}
+                      </div>`;
+                  }
+              }
+          }
+          
+          actividadesHTML += `
+            <div style="border-left: 4px solid #0d6efd; padding-left: 15px; margin-bottom: 20px; background-color: #f8f9fa; padding: 15px; border-radius: 0 5px 5px 0;">
+                <div style="font-size: 12px; text-transform: uppercase; color: #6c757d; font-weight: bold; letter-spacing: 1px; margin-bottom: 5px;">
+                    ${diaSemana} ${fechaStr} | ${hIni} - ${hFin} | 📍 ${aula}
+                </div>
+                <div style="font-size: 18px; font-weight: bold; color: #0d6efd; margin-bottom: 5px;">
+                    ${curso}
+                </div>
+                <div style="font-size: 14px; color: #333; margin-bottom: 5px;">
+                    ${tema}
+                </div>
+                
+                ${entregable ? `<div style="margin-top:10px; padding: 8px; background-color: #fff; border: 1px solid #f5c6cb; border-radius: 4px; ${estiloAlerta}">${iconoEnt} ${entregable}</div>` : ''}
+                ${bloqueLecturas}
+                ${bloqueNotas}
+            </div>`; 
+        } 
+      }
+    });
+  }
+  
+  if (!hayActividades) { 
+      actividadesHTML = `<div style="text-align: center; padding: 30px; color: #6c757d; background-color: #f8f9fa; border-radius: 8px;">
+        <p style="font-size: 16px; margin:0;">😴 <strong>Relax:</strong> No hay actividades académicas programadas para los próximos ${diasRango} días.</p>
+      </div>`; 
+  }
+
+  // 2. PROCESAR CUMPLEAÑOS
+  var sheetAlumnos = ss.getSheetByName('Alumnos');
+  var cumplesHTML = "";
+  var listaCumples = [];
+
+  if (sheetAlumnos && sheetAlumnos.getLastRow() > 1) {
+      var dataAlumnos = sheetAlumnos.getRange(2, 1, sheetAlumnos.getLastRow() - 1, 3).getValues();
+      dataAlumnos.forEach(function(fila) {
+          var fechaNac = parseDate(fila[2]);
+          if (fechaNac) {
+              var cumpleEsteAno = new Date(hoy.getFullYear(), fechaNac.getMonth(), fechaNac.getDate());
+              if (cumpleEsteAno >= hoy && cumpleEsteAno <= limite) {
+                  var nombreCompleto = (fila[1] + " " + fila[0]).trim(); 
+                  var dia = ("0" + fechaNac.getDate()).slice(-2);
+                  var mes = ("0" + (fechaNac.getMonth() + 1)).slice(-2);
+                  listaCumples.push({ nombre: nombreCompleto, fechaTexto: dia + "/" + mes, fechaObj: cumpleEsteAno });
+              }
+          }
+      });
+  }
+
+  if (listaCumples.length > 0) {
+      listaCumples.sort(function(a, b) { return a.fechaObj - b.fechaObj; });
+      var itemsCumple = "";
+      listaCumples.forEach(function(c) {
+          itemsCumple += `<li style="margin-bottom: 5px;"><strong>${c.fechaTexto}:</strong> ${c.nombre} 🎂</li>`;
+      });
+      cumplesHTML = `
+      <div style="margin-top: 25px; padding: 20px; background-color: #fff3cd; border: 1px solid #ffeeba; border-radius: 8px;">
+          <h3 style="color: #856404; margin-top: 0; margin-bottom: 10px; font-size: 16px;">🎉 Cumpleaños Próximos (${diasRango} días)</h3>
+          <ul style="margin: 0; padding-left: 20px; color: #856404;">${itemsCumple}</ul>
+      </div>`;
+  }
+
+  return { html: actividadesHTML + cumplesHTML, hayData: hayActividades };
+}
+
+// ==========================================
+// 1. ENVÍO REAL (A TODOS)
+// ==========================================
+function enviarResumenSemanal() { // Mantenemos el nombre "Semanal" para no romper triggers existentes
+  var resultado = generarHtmlResumen(15); // RANGO DE 15 DÍAS
+  var correosParaEnviar = obtenerCorreosSuscriptores(); 
+  var portalUrl = obtenerUrlOficial();
+  
+  if (correosParaEnviar.length === 0) return "NO_SUSCRIPTORES";
+  
+  var asunto = "📅 Tu Resumen Quincenal - Portal MBA"; 
+  var cuerpoMensaje = `
+    <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
+        <div style="background-color: #0d6efd; padding: 20px; text-align: center; border-radius: 8px 8px 0 0;">
+            <h2 style="color: #ffffff; margin: 0;">Resumen Quincenal</h2>
+            <p style="color: #e0e0e0; margin: 5px 0 0 0;">Portal MBA - Promoción 81</p>
+        </div>
+        <div style="padding: 20px; border: 1px solid #ddd; border-top: none; border-radius: 0 0 8px 8px;">
+            <p>Hola,</p>
+            <p>Aquí tienes las actividades programadas para los <strong>próximos 15 días</strong>:</p>
+            <hr style="border: 0; border-top: 1px solid #eee; margin: 25px 0;">
+            ${resultado.html}
+            <hr style="border: 0; border-top: 1px solid #eee; margin: 25px 0;">
+            <div style="text-align: center;">
+                <a href="${portalUrl}" style="background-color: #0d6efd; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 50px; font-weight: bold; display: inline-block;">Ir al Portal</a>
+            </div>
+            <div style="font-size: 11px; color: #999; text-align: center; margin-top: 30px;">
+                <p>Recibes este mensaje porque estás suscrito a las notificaciones.</p>
+                <p><a href="${portalUrl}" style="color: #0d6efd; text-decoration: none;">Gestionar suscripción</a></p>
+            </div>
+        </div>
+    </div>`;
+  
+  MailApp.sendEmail({ 
+      to: CONST_ADMIN_EMAIL, 
+      bcc: correosParaEnviar.join(","), 
+      subject: asunto, 
+      htmlBody: cuerpoMensaje 
+  });
+  return "CORREO_ENVIADO";
+}
+
+// ==========================================
+// 2. ENVÍO DE PRUEBA (SOLO AL ADMIN)
+// ==========================================
+function enviarResumenPrueba() {
+  if (!esUsuarioAdmin()) return "No autorizado";
+  
+  // USA LA MISMA LÓGICA DE GENERACIÓN (15 DÍAS)
+  var resultado = generarHtmlResumen(15); 
+  var portalUrl = obtenerUrlOficial();
+  var asunto = "[PRUEBA] 📅 Vista Previa: Resumen Quincenal"; 
+  
+  var cuerpoMensaje = `
+    <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6;">
+        <div style="background-color: #6c757d; padding: 15px; text-align: center; color: white; font-size: 12px; font-weight: bold;">
+           MODO PRUEBA: Este correo solo lo recibes tú.
+        </div>
+        <div style="background-color: #0d6efd; padding: 20px; text-align: center;">
+            <h2 style="color: #ffffff; margin: 0;">Resumen Quincenal</h2>
+            <p style="color: #e0e0e0; margin: 5px 0 0 0;">Portal MBA - Promoción 81</p>
+        </div>
+        <div style="padding: 20px; border: 1px solid #ddd; border-top: none; border-radius: 0 0 8px 8px;">
+            <p>Hola <strong>Admin</strong>,</p>
+            <p>Así verán los alumnos el reporte de los <strong>próximos 15 días</strong>:</p>
+            <hr style="border: 0; border-top: 1px solid #eee; margin: 25px 0;">
+            ${resultado.html}
+            <hr style="border: 0; border-top: 1px solid #eee; margin: 25px 0;">
+            <div style="text-align: center;">
+                <a href="${portalUrl}" style="background-color: #0d6efd; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 50px; font-weight: bold; display: inline-block;">Ir al Portal</a>
+            </div>
+        </div>
+    </div>`;
+
+  MailApp.sendEmail({ to: CONST_ADMIN_EMAIL, subject: asunto, htmlBody: cuerpoMensaje });
+  return "CORREO_ENVIADO";
+}
