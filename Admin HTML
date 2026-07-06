@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    :root { --bg-body: #f4f6f9; --bg-card: #ffffff; --text-color: #212529; }
+    [data-bs-theme="dark"] { --bg-body: #212529; --bg-card: #2c3034; --text-color: #f8f9fa; }
+    body { background-color: var(--bg-body); font-family: 'Roboto', sans-serif; padding-bottom: 70px; color: var(--text-color); transition: background-color 0.3s; }
+    #lockScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #212529; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; }
+    .nav-tabs .nav-link { color: #6c757d; font-weight: 500; }
+    .nav-tabs .nav-link.active { color: #0d6efd; font-weight: bold; border-bottom: 3px solid #0d6efd; background: transparent; }
+    .table-input { border: none; background: transparent; width: 100%; padding: 5px; font-size: 0.9rem; }
+    .table-input:focus { outline: 1px solid #86b7fe; background: #fff; }
+    textarea.table-input { resize: vertical; min-height: 38px; overflow: hidden; line-height: 1.3; }
+    #calendar-container { max-width: 1100px; margin: 0 auto; background: var(--bg-card); padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .fc { font-family: 'Roboto', sans-serif; font-size: 0.9rem; } 
+    .mi-evento-card { cursor: pointer; background-color: #fff; border-left: 3px solid #ddd; border-radius: 3px; padding: 2px 4px; margin-bottom: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    [data-bs-theme="dark"] .mi-evento-card { background-color: #343a40; color: #fff; border-left-width: 4px; }
+    .evento-hora { color: #6c757d; font-weight: 500; margin-right: 4px; font-size: 0.7rem; }
+    .list-group-item-action { cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <div id="lockScreen">
+    <div class="text-center" style="max-width: 320px; width: 100%; padding: 20px;">
+        <h3 class="mb-4"><i class="bi bi-shield-lock-fill text-danger me-2"></i>Acceso Admin</h3>
+        <p class="text-muted mb-4 small">Introduce la contraseña maestra.</p>
+        <div class="input-group mb-2">
+          <input type="password" id="inputPass" class="form-control text-center" placeholder="Contraseña" oninput="limpiarErrorLogin()" onkeypress="handleEnter(event)">
+          <button class="btn btn-outline-secondary bg-light" type="button" onclick="togglePass()"><i class="bi bi-eye text-dark" id="iconEye"></i></button>
+        </div>
+        <div id="msgErrorLogin" class="text-danger small fw-bold mb-3" style="display:none; height: 20px;"><i class="bi bi-exclamation-circle me-1"></i> Contraseña incorrecta</div>
+        <button class="btn btn-danger w-100" onclick="checkPass()">Entrar</button>
+    </div>
+  </div>
+
+  <div id="appContent" style="display:none;">
+      <nav class="navbar navbar-expand-lg mb-3 shadow-sm" style="background-color: var(--bg-card);">
+        <div class="container-fluid" style="max-width: 1600px;">
+          <a class="navbar-brand fw-bold text-danger" href="javascript:void(0)" onclick="reiniciarAplicacion()"><i class="bi bi-gear-wide-connected me-2"></i>Portal Admin v3.0</a>
+          <div class="d-flex align-items-center gap-3">
+             <button class="btn btn-outline-primary btn-sm" onclick="abrirPortalEstudiante()"><i class="bi bi-box-arrow-up-right me-2"></i>Ver Portal Estudiante</button>
+             <div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="darkModeSwitch"><label class="form-check-label small" for="darkModeSwitch"><i class="bi bi-moon-stars-fill"></i></label></div>
+          </div>
+        </div>
+      </nav>
+
+      <div class="container-fluid" style="max-width: 1600px;">
+        <div class="alert alert-light border shadow-sm mb-4" role="alert" style="border-left: 5px solid #dc3545 !important;">
+          <div class="d-flex flex-column flex-md-row justify-content-between align-items-start">
+            <div class="d-flex align-items-start mb-3 mb-md-0">
+              <div class="me-3 mt-1"><i class="bi bi-person-badge-fill text-danger fs-3"></i></div>
+              <div><p class="mb-0 fw-bold">Modo Administrador</p><small class="text-muted">Gestión total de cursos, anuncios y consultas.</small></div>
+            </div>
+          </div>
+        </div>
+
+        <ul class="nav nav-tabs nav-fill mb-4" id="myTab" role="tablist">
+          <li class="nav-item"><button class="nav-link active" id="calendar-tab" data-bs-toggle="tab" data-bs-target="#calendar-pane">📅 Calendario</button></li>
+          <li class="nav-item"><button class="nav-link" id="admin-aca-tab" data-bs-toggle="tab" data-bs-target="#admin-aca-pane" onclick="cargarCursosAdmin()">📚 Gestión Académica</button></li>
+          <li class="nav-item"><button class="nav-link" id="admin-prof-tab" data-bs-toggle="tab" data-bs-target="#admin-prof-pane" onclick="cargarProfesoresAdmin()">👨‍🏫 Profesores</button></li>
+          <li class="nav-item"><button class="nav-link" id="admin-ads-tab" data-bs-toggle="tab" data-bs-target="#admin-ads-pane">📢 Gestión Anuncios</button></li>
+          <li class="nav-item"><button class="nav-link" id="admin-qa-tab" data-bs-toggle="tab" data-bs-target="#admin-qa-pane">💬 Gestión Consultas</button></li>
+          <li class="nav-item"><button class="nav-link" id="admin-config-tab" data-bs-toggle="tab" data-bs-target="#admin-config-pane" onclick="cargarConfiguracion()">⚙️ Config</button></li>
+          <li class="nav-item">
+          <button class="nav-link" id="admin-english-tab" data-bs-toggle="tab" data-bs-target="#admin-english-pane" onclick="renderEnglishSchedule()">
+          🇺🇸 Examen Inglés
+          </button>
+          </li>
+        </ul>
+
+        <div class="tab-content" id="myTabContent">
+          <div class="tab-pane fade show active" id="calendar-pane"><div id="calendar-container"><div id='calendar'></div></div></div>
+
+          <div class="tab-pane fade" id="admin-aca-pane">
+            <div class="row">
+              <div class="col-lg-3 mb-3">
+                <div class="card border-0 shadow-sm h-100">
+                  <div class="card-header bg-white fw-bold d-flex justify-content-between"><span>Cursos</span><button class="btn btn-sm btn-outline-primary py-0" onclick="prepararNuevaSesion()">➕</button></div>
+                  <div class="card-body p-2">
+                    <select id="adminCursoSelect" class="form-select form-select-sm mb-3" onchange="cargarSesionesAdmin()"></select>
+                    <div class="list-group list-group-flush small" id="listaSesionesAdmin" style="max-height: 500px; overflow-y: auto;"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-9">
+                <div class="card border-0 shadow-sm" id="cardEdicionSesion" style="display:none;">
+                  <div class="card-header bg-warning text-dark fw-bold d-flex justify-content-between align-items-center">
+                    <span id="tituloPanelEdicion">Editando Sesión</span>
+                    <div><button class="btn btn-sm btn-danger me-2" id="btnBorrarSesion" onclick="confirmarBorrarSesion()" style="display:none;">🗑️</button><span class="badge bg-dark" id="lblRowIndex">Fila 0</span></div>
+                  </div>
+                  <div class="card-body">
+                    <input type="hidden" id="editRowIndex">
+                    <div class="row g-2 mb-3">
+                      <div class="col-md-3"><label class="small fw-bold">Fecha</label><input type="date" id="editFecha" class="form-control form-control-sm"></div>
+                      <div class="col-md-2"><label class="small fw-bold">Inicio</label><input type="time" id="editHoraIni" class="form-control form-control-sm"></div>
+                      <div class="col-md-2"><label class="small fw-bold">Fin</label><input type="time" id="editHoraFin" class="form-control form-control-sm"></div>
+                      <div class="col-md-5"><label class="small fw-bold">Aula</label><input type="text" id="editAula" class="form-control form-control-sm"></div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                      <div class="col-md-6"><label class="small fw-bold">Curso</label><input type="text" id="editCursoNombre" class="form-control form-control-sm"></div>
+                      <div class="col-md-6"><label class="small fw-bold">Profesor</label><input type="text" id="editProfesor" class="form-control form-control-sm"></div>
+                      <div class="col-md-12"><label class="small fw-bold">Tema</label><input type="text" id="editTema" class="form-control form-control-sm"></div>
+                    </div>
+                    <div class="mb-3"><label class="small fw-bold">Aviso General</label><textarea id="editIndGeneral" class="form-control" rows="2"></textarea></div>
+                    
+                    <div class="mb-3 bg-light p-2 rounded border">
+                      <label class="small fw-bold text-secondary">Evaluaciones</label>
+                      <div class="table-responsive"><table class="table table-sm table-bordered bg-white small mb-1" id="tablaEntregablesAdmin"><thead class="table-light"><tr><th width="25%">Nombre</th><th width="15%">Grupo</th><th width="10%">Peso</th><th width="40%">Nota</th><th width="5%"></th></tr></thead><tbody></tbody></table></div>
+                      <button class="btn btn-sm btn-link text-decoration-none p-0" onclick="agregarFilaEntregable()">+ Agregar</button>
+                    </div>
+                    
+                    <div class="mb-3 bg-light p-2 rounded border">
+                      <label class="small fw-bold text-primary">Bibliografía (Lecturas)</label>
+                      <div class="table-responsive"><table class="table table-sm table-bordered bg-white small mb-1" id="tablaLecturasAdmin"><thead class="table-light"><tr><th width="15%">ID</th><th width="45%">Título / Descripción</th><th width="35%">Link</th><th width="5%"></th></tr></thead><tbody></tbody></table></div>
+                      <button class="btn btn-sm btn-link text-decoration-none p-0" onclick="agregarFilaLectura()">+ Agregar</button>
+                    </div>
+                    
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-6"><label class="small fw-bold">Link Drive</label><input type="text" id="editDrive" class="form-control form-control-sm"></div>
+                        <div class="col-md-6"><label class="small fw-bold text-danger">Video Enrique</label><input type="text" id="editVideoEnrique" class="form-control form-control-sm"></div>
+                    </div>
+                    <div class="text-end"><button class="btn btn-warning" onclick="guardarSesionAdmin()"><i class="bi bi-save me-2"></i>Guardar Cambios</button></div>
+                  </div>
+                </div>
+                <div id="placeholderEdicion" class="text-center py-5 text-muted bg-light rounded border border-dashed"><i class="bi bi-pencil-square fs-1"></i><p class="mt-2">Selecciona una sesión.</p></div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="tab-pane fade" id="admin-prof-pane">
+             <div class="row">
+                <div class="col-md-4 mb-3">
+                   <div class="card border-0 shadow-sm">
+                      <div class="card-header bg-white fw-bold d-flex justify-content-between"><span>Lista</span><button class="btn btn-sm btn-outline-primary py-0" onclick="limpiarFormProfesor()">➕</button></div>
+                      <div class="list-group list-group-flush small" id="listaProfesoresAdmin" style="max-height: 500px; overflow-y: auto;"></div>
+                   </div>
+                </div>
+                <div class="col-md-8">
+                   <div class="card border-0 shadow-sm p-4">
+                      <h6 class="fw-bold text-primary mb-3">Editar Profesor</h6>
+                      <input type="hidden" id="profRowIndex" value="0">
+                      <div class="mb-3"><label class="small fw-bold">Nombre Completo</label><input type="text" id="profNombre" class="form-control"></div>
+                      <div class="row g-2 mb-3">
+                          <div class="col-6"><label class="small text-muted">Email 1</label><input type="text" id="profEmail1" class="form-control form-control-sm"></div>
+                          <div class="col-6"><label class="small text-muted">Email 2</label><input type="text" id="profEmail2" class="form-control form-control-sm"></div>
+                      </div>
+                      <div class="mb-3"><label class="small text-muted">Email Preferido</label><select id="profPref" class="form-select form-select-sm"><option value="1">Email 1</option><option value="2">Email 2</option></select></div>
+                      <div class="row g-2 mb-3">
+                          <div class="col-4"><label class="small text-muted">Celular</label><input type="text" id="profCel" class="form-control form-control-sm"></div>
+                          <div class="col-8"><label class="small text-muted">Linkedin</label><input type="text" id="profLink" class="form-control form-control-sm"></div>
+                      </div>
+                      <div class="row g-2 mb-3">
+                          <div class="col-6"><label class="small text-muted">Instagram</label><input type="text" id="profInsta" class="form-control form-control-sm"></div>
+                          <div class="col-6"><label class="small text-muted">TikTok</label><input type="text" id="profTiktok" class="form-control form-control-sm"></div>
+                      </div>
+                      <div class="d-flex justify-content-between">
+                          <button class="btn btn-outline-danger" onclick="borrarProfesor()">Eliminar</button>
+                          <button class="btn btn-primary" onclick="guardarProfesor()">Guardar</button>
+                      </div>
+                   </div>
+                </div>
+             </div>
+          </div>
+
+          <div class="tab-pane fade" id="admin-ads-pane">
+             <div class="row">
+                <div class="col-md-5 mb-3">
+                   <div class="card border-0 shadow-sm p-4">
+                      <h6 class="fw-bold text-danger mb-3" id="tituloFormAnuncio">Nuevo Anuncio</h6>
+                      
+                      <input type="hidden" id="adminAnuncioRowIndex" value="0">
+                      <div class="mb-2"><select id="adminPlantillaSelect" class="form-select form-select-sm" onchange="cargarPlantillaAnuncio()"><option value="">-- Plantilla --</option><option value="cambioAula">📢 Cambio de Aula</option><option value="recordatorio">⚠️ Recordatorio</option><option value="evento">🍻 Evento</option><option value="recursos">📚 Material</option></select></div>
+                      <div class="mb-2"><input type="text" id="adminAnuncioTitulo" class="form-control" placeholder="Título"></div>
+                      <div class="mb-2"><textarea id="adminAnuncioCuerpo" class="form-control" rows="4" placeholder="Mensaje..."></textarea></div>
+                      <div class="row g-2 mb-2"><div class="col-6"><input type="date" id="adminAnuncioInicio" class="form-control form-control-sm"></div><div class="col-6"><input type="date" id="adminAnuncioFin" class="form-control form-control-sm"></div></div>
+                      <div class="mb-3"><input type="text" id="adminAnuncioImg" class="form-control form-control-sm" placeholder="URL Imagen"></div>
+                      
+                      <div class="d-flex gap-2">
+                          <button class="btn btn-danger w-100" onclick="guardarAnuncioAdmin()">Publicar</button>
+                          <button class="btn btn-outline-secondary" onclick="limpiarFormAnuncio()" title="Cancelar / Limpiar"><i class="bi bi-x-lg"></i></button>
+                      </div>
+                      <div class="form-check form-switch mb-3 bg-light p-2 rounded border">
+                        <input class="form-check-input" type="checkbox" id="adminAnuncioEnviarCorreo">
+                        <label class="form-check-label small fw-bold text-danger" for="adminAnuncioEnviarCorreo">
+                            <i class="bi bi-envelope-fill me-1"></i> Enviar correo a alumnos
+                        </label>
+                      </div>
+                   </div>
+                </div>
+                <div class="col-md-7"><div class="card border-0 shadow-sm p-3"><h6 class="fw-bold text-secondary">Historial</h6><div class="table-responsive" style="max-height: 500px; overflow-y: auto;"><table class="table table-sm table-hover small"><tbody id="listaAnunciosAdmin"></tbody></table></div></div></div>
+             </div>
+          </div>
+
+          <div class="tab-pane fade" id="admin-qa-pane">
+             <div class="card border-0 shadow-sm p-3">
+                <div class="d-flex justify-content-between mb-3">
+                   <ul class="nav nav-pills"><li class="nav-item"><a class="nav-link active btn-sm" href="javascript:void(0)" onclick="filtrarQA('pendiente', this)">Pendientes</a></li><li class="nav-item"><a class="nav-link btn-sm" href="javascript:void(0)" onclick="filtrarQA('todas', this)">Historial</a></li></ul>
+                   <button class="btn btn-sm btn-outline-secondary" onclick="cargarPreguntasAdmin()"><i class="bi bi-arrow-clockwise"></i></button>
+                </div>
+                <div class="table-responsive"><table class="table table-hover align-middle small"><thead class="table-light"><tr><th>Fecha/Alumno</th><th>Pregunta</th><th>Respuesta</th><th>Acción</th></tr></thead><tbody id="tablaAdminQA"></tbody></table></div>
+             </div>
+          </div>
+
+          <div class="tab-pane fade" id="admin-config-pane">
+             <div class="card border-0 shadow-sm p-4" style="max-width: 600px; margin: 0 auto;">
+                <h5 class="mb-4 text-primary fw-bold"><i class="bi bi-gear-fill me-2"></i>Configuración del Portal</h5>
+                
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Título de Bienvenida</label>
+                    <input type="text" id="confTitulo" class="form-control" placeholder="Ej: Hola, Estudiante">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Subtítulo</label>
+                    <input type="text" id="confSubtitulo" class="form-control" placeholder="Ej: Bienvenido al Portal MBA">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">URL Imagen de Perfil (Opcional)</label>
+                    <input type="text" id="confImagen" class="form-control" placeholder="https://...">
+                </div>
+                
+                <div class="text-end mb-4">
+                    <button class="btn btn-success" onclick="guardarConfiguracion()"><i class="bi bi-save me-2"></i>Guardar Configuración</button>
+                </div>
+
+                <hr class="my-4">
+
+                <h6 class="fw-bold text-secondary mb-3"><i class="bi bi-envelope-paper me-2"></i>Pruebas de Notificación</h6>
+                <div class="alert alert-info small">
+                    Envía un correo de prueba a tu bandeja (<strong>Admin</strong>) con el resumen de actividades de los próximos 7 días.
+                </div>
+                <button class="btn btn-outline-primary w-100" onclick="testEmailResumen()">
+                    <i class="bi bi-send-fill me-2"></i>Enviar Correo de Prueba a Mí
+                </button>
+
+             </div>
+          </div>
+          <div class="tab-pane fade" id="admin-english-pane">
+            <div class="card border-0 shadow-sm p-4" style="max-width: 900px; margin: 0 auto;">
+                
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="fw-bold text-primary mb-0"><i class="bi bi-translate me-2"></i>Cronograma Examen de Suficiencia 2026</h5>
+                    <span class="badge bg-warning text-dark">Año 2026</span>
+                </div>
+
+                <div class="alert alert-info small">
+                    <i class="bi bi-info-circle-fill me-2"></i>
+                    Las inscripciones inician a las <strong>08:00 AM</strong> del primer día y cierran a las <strong>11:59 PM</strong> del último día.
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover table-bordered text-center align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Mes</th>
+                                <th>Inicio Inscripción</th>
+                                <th>Fin Inscripción</th>
+                                <th>📅 Día del Examen</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaInglesBody">
+                            </tbody>
+                    </table>
+                </div>
+                
+                <div class="mt-3 text-end">
+                    <small class="text-muted">Fuente: Dirección de Idiomas</small>
+                </div>
+            </div>
+          </div>
+      </div>
+  </div>
+
+  <div class="modal fade" id="modalDetalleCurso" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content"><div class="modal-header text-white" id="headerDetalleCurso"><h4 class="modal-title fw-bold" id="tituloDetalleCurso">Curso</h4><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div><div class="modal-body p-4"><div class="d-flex justify-content-between align-items-center mb-3"><div class="d-flex align-items-center"><div class="bg-light rounded-circle p-3 me-3"><i class="bi bi-person-video3 fs-3 text-secondary"></i></div><div><small class="text-muted text-uppercase fw-bold">Profesor</small><h5 class="mb-0" id="profesorDetalleCurso"></h5></div></div><a href="#" target="_blank" id="btnDriveCurso" class="btn btn-outline-dark d-none"><img src="https://upload.wikimedia.org/wikipedia/commons/1/12/Google_Drive_icon_%282020%29.svg" width="20" class="me-2">Carpeta Drive</a></div><div id="alertaAsistencia" class="mb-4"></div><ul class="nav nav-tabs mb-3" id="tabDetalle"><li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-cronograma">📅 Cronograma</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-evaluaciones">📝 Evaluaciones</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-criterios">⚖️ Calc. Notas</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-bibliografia">📚 Bibliografía</button></li></ul><div class="tab-content"><div class="tab-pane fade show active" id="tab-cronograma"><div class="table-responsive"><table class="table table-hover table-sm"><thead class="table-light"><tr><th>Fecha</th><th>Tema / Actividad</th><th>Aula</th><th>Info</th><th>Videos Enrique</th></tr></thead><tbody id="tablaCronograma"></tbody></table></div></div><div class="tab-pane fade" id="tab-evaluaciones"><div id="listaEvaluaciones"></div></div><div class="tab-pane fade" id="tab-criterios"><div class="alert alert-info small"><i class="bi bi-calculator me-2"></i>Ingresa tus notas (0-20) para simular promedio.</div><div class="table-responsive"><table class="table table-bordered align-middle"><thead class="bg-light"><tr><th>Criterio</th><th>Peso</th><th>Tu Nota</th></tr></thead><tbody id="tablaCalculadora"></tbody><tfoot class="table-light"><tr><td colspan="2" class="text-end fw-bold">Promedio Simulado:</td><td class="fw-bold fs-5 text-center" id="resultadoPromedio">-</td></tr></tfoot></table></div></div><div class="tab-pane fade" id="tab-bibliografia"><div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>Cód</th><th>Recurso</th><th>Uso en Clase</th></tr></thead><tbody id="listaBibliografia"></tbody></table></div></div></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div></div></div></div>
+  <div class="modal fade" id="eventoModal" tabindex="-1" style="z-index: 1060;"><div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow"><div class="modal-header bg-light"><h5 class="modal-title fw-bold" id="modalTitulo">Actividad</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><p class="mb-2"><i class="bi bi-clock text-primary me-2"></i><strong>Horario:</strong> <span id="modalHorario"></span></p><p class="mb-2"><i class="bi bi-person-video3 text-primary me-2"></i><strong>Profesor:</strong> <span id="modalProfesor"></span></p><p class="mb-2"><i class="bi bi-geo-alt-fill text-danger me-2"></i><strong>Aula:</strong> <span id="modalAula"></span></p><p class="mb-3"><i class="bi bi-book-half text-success me-2"></i><strong>Tema:</strong> <span id="modalTema"></span></p><div id="modalContenidoDetalle" class="small"></div><hr><label class="form-label small fw-bold text-muted">Exportar a mi calendario:</label><div class="d-flex gap-2"><a href="#" target="_blank" id="btnAddToGoogle" class="btn btn-outline-danger w-50 btn-sm"><i class="bi bi-google me-1"></i> Google</a><a href="javascript:void(0)" id="btnAddToApple" class="btn btn-outline-dark w-50 btn-sm"><i class="bi bi-apple me-1"></i> Apple / Outlook</a></div></div><div class="modal-footer bg-light"><button type="button" class="btn btn-primary w-100" id="btnIrACurso"><i class="bi bi-journal-bookmark-fill me-2"></i>Ver Ficha del Curso</button></div></div></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js'></script>
+
+  <script>
+    // --- VARIABLES GLOBALES ---
+    var calendar; 
+    var datosCursosGlobal=[]; 
+    var datosAnunciosGlobal=[]; 
+    var datosQAdmin=[]; 
+    
+    // AQUÍ ESTÁ LA CLAVE: Guardaremos las sesiones en esta variable global
+    var sesionesGlobalesAdmin=[]; 
+    
+    var profesoresGlobal=[];
+    
+    const PLANTILLAS={
+        cambioAula:{titulo:"📢 CAMBIO DE AULA",cuerpo:"Nuevo salón: [Aula]"},
+        recordatorio:{titulo:"⚠️ RECORDATORIO",cuerpo:"Entrega: [Nombre]"},
+        evento:{titulo:"🍻 EVENTO",cuerpo:"Detalles: [Lugar/Hora]"},
+        recursos:{titulo:"📚 MATERIAL EXTRA",cuerpo:"Link: [URL]"},
+        mision:{titulo:"🚀 MISIÓN CAMPO",cuerpo:"Objetivo: [Desc]"}
+    };
+
+    // --- AUTENTICACIÓN ---
+    function checkPass(){ var p=document.getElementById('inputPass').value; google.script.run.withSuccessHandler(function(ok){ if(ok){ document.getElementById('lockScreen').style.display='none'; document.getElementById('appContent').style.display='block'; iniciarApp(); } else { document.getElementById('msgErrorLogin').style.display='block'; } }).loginAdmin(p); }
+    function limpiarErrorLogin(){ document.getElementById('msgErrorLogin').style.display='none'; }
+    function togglePass() { var x=document.getElementById("inputPass"); var i=document.getElementById("iconEye"); if (x.type==="password") { x.type="text"; i.classList.replace("bi-eye","bi-eye-slash"); } else { x.type="password"; i.classList.replace("bi-eye-slash","bi-eye"); } }
+    function handleEnter(e){ if(e.key==="Enter") checkPass(); }
+    
+    // --- INICIO ---
+    function iniciarApp(){ 
+        if(localStorage.getItem('darkMode')==='enabled'){ document.documentElement.setAttribute('data-bs-theme','dark'); var sw=document.getElementById('darkModeSwitch'); if(sw) sw.checked=true; } 
+        var dm=document.getElementById('darkModeSwitch'); if(dm){ dm.addEventListener('change',function(){ if(this.checked){ document.documentElement.setAttribute('data-bs-theme','dark'); localStorage.setItem('darkMode','enabled'); } else { document.documentElement.setAttribute('data-bs-theme','light'); localStorage.setItem('darkMode','disabled'); } }); } 
+        cargarDashboard(); iniciarCalendario(); cargarCursosAdmin(); cargarPreguntasAdmin(); cargarListaAnuncios(); cargarProfesoresAdmin();
+        var tab=document.querySelector('button[data-bs-target="#calendar-pane"]'); if(tab){ tab.addEventListener('shown.bs.tab',function(){ if(calendar) calendar.render(); }); } 
+    }
+    function reiniciarAplicacion(){ location.reload(); }
+    function abrirPortalEstudiante() { google.script.run.withSuccessHandler(function(url) { if(url) window.open(url, '_blank'); else Swal.fire('Error','Debes implementar la Web App primero','error'); }).obtenerUrlOficial(); }
+    
+    // --- UTILS ---
+    function linkify(t) { if(!t)return""; return t.replace(/(\b(https?|ftp):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|])/gim, '<a href="$1" target="_blank" class="text-primary text-decoration-underline">$1</a>'); }
+    function stringToNode(html) { var t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstChild; }
+    function generarLinkGoogle(tit,s,e,desc,loc) { var f=d=>d.toISOString().replace(/-|:|\.\d\d\d/g,""); if(!e) e=new Date(s.getTime()+3600000); return 'https://www.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(tit)+'&dates='+f(s)+'/'+f(e)+'&details='+encodeURIComponent(desc)+'&location='+encodeURIComponent(loc||""); }
+    
+    // Funciones de limpieza para evitar errores de comillas
+    function safeVal(val) { return (val || "").toString().replace(/"/g, "&quot;"); } 
+    function safeText(val) { return (val || "").toString().replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/`/g, "'"); }
+
+    // --- DASHBOARD Y CALENDARIO ---
+    function cargarDashboard(){ google.script.run.withSuccessHandler(function(data){ datosCursosGlobal=data.cursos; }).obtenerDatosDashboard(); }
+    function iniciarCalendario(){ var el=document.getElementById('calendar'); calendar=new FullCalendar.Calendar(el,{ initialView:'listMonth', locale:'es', headerToolbar:{left:'prev,next today',center:'title',right:'listMonth,dayGridMonth'}, displayEventTime:false, eventContent:function(arg){ var c=arg.event.backgroundColor||'#3788d8'; var i=arg.event.start?arg.event.start.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):''; return { domNodes:[stringToNode('<div class="mi-evento-card" style="border-left-color:'+c+'"><span class="evento-hora">'+i+'</span> <span>'+arg.event.title+'</span></div>')] }; }, eventClick:function(i){ abrirModalDetalleEvento(i.event.title,i.event.start,i.event.end,i.event.extendedProps); } }); google.script.run.withSuccessHandler(function(ev){ if(ev) calendar.addEventSource(ev); }).obtenerDatosCalendario(); }
+
+    // --- GESTIÓN ACADÉMICA (CURSOS Y SESIONES) ---
+    function cargarCursosAdmin() { var s=document.getElementById('adminCursoSelect'); s.innerHTML='<option>Cargando...</option>'; google.script.run.withSuccessHandler(l=>{ s.innerHTML='<option value="">-- Seleccionar --</option><option value="NUEVO_CURSO">[ + NUEVO ]</option>'; l.forEach(c=>{ s.innerHTML+=`<option value="${c}">${c}</option>`; }); }).obtenerCursosUnicosAdmin(); }
+    
+    // 2. FUNCIÓN QUE CREA LA LISTA (Ahora usa números)
+    function cargarSesionesAdmin() { 
+        var c = document.getElementById('adminCursoSelect').value; 
+        if(c === "NUEVO_CURSO"){ prepararNuevaSesion(); return; } 
+        
+        // Spinner de carga
+        document.getElementById('listaSesionesAdmin').innerHTML = '<div class="text-center py-3"><div class="spinner-border text-danger"></div></div>';
+
+        google.script.run.withSuccessHandler(ses => { 
+            // GUARDAMOS LOS DATOS EN LA VARIABLE GLOBAL (MEMORIA)
+            sesionesGlobalesAdmin = ses; 
+            
+            var d = document.getElementById('listaSesionesAdmin'); 
+            d.innerHTML = ""; 
+            
+            if(!ses || ses.length === 0) {
+                d.innerHTML = '<div class="list-group-item">No hay sesiones.</div>';
+                return;
+            }
+
+            // BUCLE: Pasamos solo el índice 'i' (0, 1, 2...)
+            ses.forEach((s, i) => { 
+                // Limpieza visual solo para la lista (no afecta los datos reales)
+                var fechaDisplay = s.fecha || "Sin fecha";
+                var temaDisplay = (s.tema || "Sin tema").replace(/"/g, '').replace(/'/g, '');
+
+                d.innerHTML += `
+                <div class="list-group-item list-group-item-action py-2" onclick="cargarSesion(${i}, this)">
+                    <small class="fw-bold">${fechaDisplay}</small><br>
+                    <span class="small text-truncate d-block">${temaDisplay}</span>
+                </div>`; 
+            }); 
+        }).obtenerSesionesCursoAdmin(c); 
+    }
+
+    // 3. FUNCIÓN QUE ABRE EL DETALLE (Busca en memoria por el número)
+    function cargarSesion(index, el){ 
+        // Resaltar visualmente
+        document.querySelectorAll('#listaSesionesAdmin .list-group-item').forEach(x => x.classList.remove('active')); 
+        if(el) el.classList.add('active'); 
+
+        // RECUPERAMOS EL DATO ORIGINAL DESDE LA MEMORIA (Aquí no importa si tiene comillas)
+        var s = sesionesGlobalesAdmin[index];
+
+        if(!s) return Swal.fire('Error', 'No se encontró la sesión en memoria.', 'error');
+
+        // Llenamos el formulario
+        document.getElementById('cardEdicionSesion').style.display = 'block'; 
+        document.getElementById('editRowIndex').value = s.rowIndex; 
+        document.getElementById('lblRowIndex').innerText = "Fila " + s.rowIndex; 
+        document.getElementById('editFecha').value = s.fecha; 
+        document.getElementById('editHoraIni').value = s.hIni; 
+        document.getElementById('editHoraFin').value = s.hFin; 
+        document.getElementById('editAula').value = s.aula; 
+        document.getElementById('editCursoNombre').value = s.curso; 
+        document.getElementById('editProfesor').value = s.profesor; 
+        document.getElementById('editTema').value = s.tema; // Aquí cargará "Don't" perfectamente
+        document.getElementById('editIndGeneral').value = s.indGeneral; 
+        document.getElementById('editDrive').value = s.drive; 
+        document.getElementById('editVideoEnrique').value = s.video; 
+
+        // Cargar Bibliografía (Lecturas)
+        var tbLec = document.querySelector('#tablaLecturasAdmin tbody'); 
+        tbLec.innerHTML = ""; 
+        var listaLecturas = [];
+        
+        // Detectamos si viene como Array o Texto y lo convertimos
+        if (Array.isArray(s.lectura)) {
+            listaLecturas = s.lectura;
+        } else if (typeof s.lectura === 'string' && s.lectura.trim() !== "") {
+            try { listaLecturas = JSON.parse(s.lectura); } catch(e) { console.log("Error JSON Lecturas"); }
+        }
+
+        // Pintamos las filas. Usamos safeVal para que las comillas no rompan el input HTML
+        listaLecturas.forEach(l => {
+            agregarFilaLectura(
+                (l.id || ""), 
+                (l.titulo || ""), 
+                (l.link || "")
+            );
+        });
+
+        // Cargar Entregables (Misma lógica)
+        var tbEnt = document.querySelector('#tablaEntregablesAdmin tbody'); 
+        tbEnt.innerHTML = ""; 
+        var listaEntregables = [];
+        if (Array.isArray(s.listaEntregables)) listaEntregables = s.listaEntregables;
+        else if (s.entregables && typeof s.entregables === 'string') { try { listaEntregables = JSON.parse(s.entregables); } catch(e){} }
+        
+        listaEntregables.forEach(e => agregarFilaEntregable(e.nombre, e.grupo, e.peso, e.nota));
+    }
+
+    // Helpers de seguridad para inputs HTML
+    function safeVal(val) { return (val || "").toString().replace(/"/g, "&quot;"); } 
+    function safeText(val) { return (val || "").toString().replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+    // 1. AL CREAR NUEVA: Ocultamos el botón borrar (no se puede borrar algo que no existe)
+    function prepararNuevaSesion() { 
+        document.getElementById('cardEdicionSesion').style.display='block'; 
+        document.getElementById('editRowIndex').value="0"; 
+        document.getElementById('lblRowIndex').innerText="Nueva"; 
+        
+        // OCULTAR BOTÓN BORRAR
+        document.getElementById('btnBorrarSesion').style.display='none'; 
+
+        document.getElementById('editFecha').value=""; 
+        document.querySelector('#tablaEntregablesAdmin tbody').innerHTML=""; 
+        document.querySelector('#tablaLecturasAdmin tbody').innerHTML=""; 
+        var c=document.getElementById('adminCursoSelect').value; 
+        if(c!=="NUEVO_CURSO") document.getElementById('editCursoNombre').value=c; 
+        else document.getElementById('editCursoNombre').value=""; 
+    }
+    
+    // 2. AL CARGAR EXISTENTE: Mostramos el botón borrar
+    function cargarSesion(index, el){ 
+        document.querySelectorAll('#listaSesionesAdmin .list-group-item').forEach(x=>x.classList.remove('active')); 
+        if(el) el.classList.add('active'); 
+        
+        var s = sesionesGlobalesAdmin[index]; 
+        if(!s) return Swal.fire('Error', 'No se encontró la sesión.', 'error');
+
+        // MOSTRAR BOTÓN BORRAR
+        document.getElementById('btnBorrarSesion').style.display='inline-block';
+
+        // Llenar formulario...
+        document.getElementById('cardEdicionSesion').style.display='block'; 
+        document.getElementById('editRowIndex').value = s.rowIndex; 
+        document.getElementById('lblRowIndex').innerText = "Fila " + s.rowIndex; 
+        document.getElementById('editFecha').value = s.fecha; 
+        document.getElementById('editHoraIni').value = s.hIni; 
+        document.getElementById('editHoraFin').value = s.hFin; 
+        document.getElementById('editAula').value = s.aula; 
+        document.getElementById('editCursoNombre').value = s.curso; 
+        document.getElementById('editProfesor').value = s.profesor; 
+        document.getElementById('editTema').value = s.tema; 
+        document.getElementById('editIndGeneral').value = s.indGeneral; 
+        document.getElementById('editDrive').value = s.drive; 
+        document.getElementById('editVideoEnrique').value = s.video; 
+        
+        // Tablas (Entregables y Lecturas)
+        var tbEnt = document.querySelector('#tablaEntregablesAdmin tbody'); tbEnt.innerHTML = ""; 
+        var listaEntregables = [];
+        if (Array.isArray(s.listaEntregables)) listaEntregables = s.listaEntregables;
+        else if (s.entregables && typeof s.entregables === 'string') { try { listaEntregables = JSON.parse(s.entregables); } catch(e){} }
+        listaEntregables.forEach(e => agregarFilaEntregable(e.nombre, e.grupo, e.peso, e.nota));
+
+        var tbLec = document.querySelector('#tablaLecturasAdmin tbody'); tbLec.innerHTML = ""; 
+        var listaLecturas = [];
+        if (Array.isArray(s.lectura)) listaLecturas = s.lectura;
+        else if (typeof s.lectura === 'string' && s.lectura.trim() !== "") { try { listaLecturas = JSON.parse(s.lectura); } catch(e) {} }
+        listaLecturas.forEach(l => agregarFilaLectura((l.id||""), (l.titulo||""), (l.link||"")));
+    }
+
+    function agregarFilaEntregable(n,g,p,o){ 
+        var t=document.querySelector('#tablaEntregablesAdmin tbody'); 
+        t.insertAdjacentHTML('beforeend',`<tr><td style="vertical-align:top"><input class="table-input ent-nom" value="${safeVal(n)}"></td><td style="vertical-align:top"><input class="table-input ent-grp" value="${safeVal(g)}"></td><td style="vertical-align:top"><input class="table-input ent-pes" value="${safeVal(p)}"></td><td style="vertical-align:top"><textarea class="table-input ent-not" rows="2">${safeText(o)}</textarea></td><td class="text-center" style="vertical-align:top"><button class="btn btn-sm btn-outline-danger border-0" onclick="this.closest('tr').remove()">x</button></td></tr>`); 
+    }
+
+    function agregarFilaLectura(id, tit, lnk){ 
+        var t=document.querySelector('#tablaLecturasAdmin tbody'); 
+        t.insertAdjacentHTML('beforeend',`<tr>
+            <td style="vertical-align:top"><input class="table-input lec-id" value="${safeVal(id)}"></td>
+            <td style="vertical-align:top"><textarea class="table-input lec-tit" rows="2">${safeText(tit)}</textarea></td>
+            <td style="vertical-align:top"><input class="table-input lec-lnk" value="${safeVal(lnk)}"></td>
+            <td class="text-center" style="vertical-align:top"><button class="btn btn-sm btn-outline-danger border-0" onclick="this.closest('tr').remove()">x</button></td>
+        </tr>`); 
+    }
+
+    // 3. FUNCIÓN PARA CONFIRMAR Y BORRAR
+    function confirmarBorrarSesion(){ 
+        var idx = document.getElementById('editRowIndex').value;
+        
+        Swal.fire({
+            title: '¿Estás seguro?',
+            text: "Se eliminará esta actividad permanentemente.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Sí, borrar',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Bloquear UI
+                Swal.fire({title: 'Borrando...', didOpen: () => { Swal.showLoading() }});
+
+                google.script.run.withSuccessHandler((res)=>{ 
+                    Swal.close();
+                    if(res === "OK") {
+                        Swal.fire('Eliminado', 'La actividad ha sido borrada.', 'success');
+                        document.getElementById('cardEdicionSesion').style.display='none'; 
+                        cargarSesionesAdmin(); // Recargar la lista
+                    } else {
+                        Swal.fire('Error', 'No se pudo borrar: ' + res, 'error');
+                    }
+                }).borrarActividadAdmin(idx); 
+            }
+        }); 
+    }
+
+    function guardarSesionAdmin(){ 
+        var idx=document.getElementById('editRowIndex').value; 
+        var fecha=document.getElementById('editFecha').value; 
+        if(!fecha) return Swal.fire('Error','Falta fecha','error'); 
+        
+        var ents=[]; 
+        document.querySelectorAll('#tablaEntregablesAdmin tbody tr').forEach(r=>{ 
+            var n=r.querySelector('.ent-nom').value; 
+            if(n) ents.push({nombre:n, grupo:r.querySelector('.ent-grp').value, peso:r.querySelector('.ent-pes').value, nota:r.querySelector('.ent-not').value}); 
+        }); 
+        
+        var lecs=[]; 
+        document.querySelectorAll('#tablaLecturasAdmin tbody tr').forEach(r=>{ 
+            var t=r.querySelector('.lec-tit').value; 
+            if(t) lecs.push({id:r.querySelector('.lec-id').value, titulo:t, link:r.querySelector('.lec-lnk').value}); 
+        }); 
+        
+        google.script.run.withSuccessHandler(()=>{ 
+            Swal.fire('Guardado','','success'); 
+            if(idx==0) cargarCursosAdmin(); else cargarSesionesAdmin(); 
+        }).guardarActividadAdmin(idx, fecha, document.getElementById('editHoraIni').value, document.getElementById('editHoraFin').value, document.getElementById('editCursoNombre').value, document.getElementById('editProfesor').value, document.getElementById('editAula').value, document.getElementById('editTema').value, JSON.stringify(lecs), document.getElementById('editDrive').value, document.getElementById('editVideoEnrique').value, document.getElementById('editIndGeneral').value, JSON.stringify(ents)); 
+    }
+    
+    function confirmarBorrarSesion(){ var idx=document.getElementById('editRowIndex').value; Swal.fire({title:'¿Borrar?',icon:'warning',showCancelButton:true,confirmButtonColor:'#d33'}).then((r)=>{ if(r.isConfirmed) google.script.run.withSuccessHandler(()=>{ Swal.fire('Eliminado','','success'); document.getElementById('cardEdicionSesion').style.display='none'; cargarSesionesAdmin(); }).borrarActividadAdmin(idx); }); }
+    
+    // --- GESTIÓN DE PROFESORES ---
+    function cargarProfesoresAdmin() { google.script.run.withSuccessHandler(l=>{ profesoresGlobal=l; var d=document.getElementById('listaProfesoresAdmin'); d.innerHTML=""; l.forEach((p,i)=>{ var safe=encodeURIComponent(JSON.stringify(p)); d.innerHTML+=`<div class="list-group-item list-group-item-action py-2" onclick="cargarProfesor('${safe}',this)"><strong>${p.nombre}</strong></div>`; }); }).obtenerListaProfesoresAdmin(); }
+    function cargarProfesor(enc, el) { document.querySelectorAll('#listaProfesoresAdmin .list-group-item').forEach(x=>x.classList.remove('active')); if(el) el.classList.add('active'); var p=JSON.parse(decodeURIComponent(enc)); document.getElementById('profRowIndex').value=p.rowIndex; document.getElementById('profNombre').value=p.nombre; document.getElementById('profEmail1').value=p.email1; document.getElementById('profEmail2').value=p.email2; document.getElementById('profPref').value=p.pref; document.getElementById('profCel').value=p.celular; document.getElementById('profLink').value=p.linkedin; document.getElementById('profInsta').value=p.instagram; document.getElementById('profTiktok').value=p.tiktok; }
+    function limpiarFormProfesor() { document.querySelectorAll('#listaProfesoresAdmin .list-group-item').forEach(x=>x.classList.remove('active')); document.getElementById('profRowIndex').value="0"; document.getElementById('profNombre').value=""; document.getElementById('profEmail1').value=""; document.getElementById('profEmail2').value=""; document.getElementById('profCel').value=""; document.getElementById('profLink').value=""; document.getElementById('profInsta').value=""; document.getElementById('profTiktok').value=""; }
+    function guardarProfesor() { var idx=document.getElementById('profRowIndex').value; var nom=document.getElementById('profNombre').value; if(!nom) return Swal.fire('Error','Nombre obligatorio','error'); google.script.run.withSuccessHandler(()=>{ Swal.fire('Guardado','','success'); cargarProfesoresAdmin(); }).guardarProfesorAdmin(idx, nom, document.getElementById('profEmail1').value, document.getElementById('profEmail2').value, document.getElementById('profPref').value, document.getElementById('profCel').value, document.getElementById('profLink').value, document.getElementById('profInsta').value, document.getElementById('profTiktok').value); }
+    function borrarProfesor() { var idx=document.getElementById('profRowIndex').value; if(idx==0)return; Swal.fire({title:'¿Borrar?',icon:'warning',showCancelButton:true}).then((r)=>{ if(r.isConfirmed) google.script.run.withSuccessHandler(()=>{ Swal.fire('Eliminado','','success'); limpiarFormProfesor(); cargarProfesoresAdmin(); }).borrarProfesorAdmin(idx); }); }
+
+    // --- ANUNCIOS Y QA ---
+    function cargarPreguntasAdmin(){ document.getElementById('tablaAdminQA').innerHTML = '<tr><td colspan="5" class="text-center py-3"><div class="spinner-border text-danger"></div></td></tr>'; google.script.run.withSuccessHandler(function(datos){ datosQAdmin = datos; filtrarQA('pendiente'); }).obtenerTodasPreguntasAdmin(); }
+    function filtrarQA(modo, elem) { if(elem) { var nav = elem.closest('.nav'); if(nav) { nav.querySelectorAll('.nav-link').forEach(t => t.classList.remove('active')); } elem.classList.add('active'); } var tbody = document.getElementById('tablaAdminQA'); tbody.innerHTML = ""; var listaFiltrada = []; if (modo === 'pendiente') { listaFiltrada = datosQAdmin.filter(p => p.estado !== 'Atendida'); } else { listaFiltrada = datosQAdmin.filter(p => p.estado === 'Atendida'); } if(listaFiltrada.length === 0) { tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Sin registros.</td></tr>'; return; } listaFiltrada.forEach(function(p){ var bg = p.mostrar === 'No' ? 'bg-light text-muted' : ''; var badge = p.mostrar === 'No' ? '<span class="badge bg-secondary">Interno</span>' : '<span class="badge bg-success">Público</span>'; var btnLabel = (modo === 'pendiente') ? 'Publicar' : 'Actualizar'; var row = `<tr class="${bg}"><td><small>${p.fecha}</small></td><td><small class="fw-bold">${p.alumno}</small></td><td>${p.pregunta} <br> ${modo !== 'pendiente' ? badge : ''}</td><td><textarea class="form-control form-control-sm" id="resp-${p.rowIndex}" rows="3">${p.respuesta || ''}</textarea></td><td><div class="d-flex flex-column gap-1"><button class="btn btn-sm btn-success" onclick="guardarQA(${p.rowIndex}, true)">${btnLabel} (Público)</button><button class="btn btn-sm btn-secondary" onclick="guardarQA(${p.rowIndex}, false)">${btnLabel} (Interno)</button></div></td></tr>`; tbody.innerHTML += row; }); }
+    function guardarQA(rowIndex, esPublico) { var txt = document.getElementById('resp-'+rowIndex).value; if(txt.trim() === "") return Swal.fire('Alto', 'Escribe una respuesta', 'warning'); google.script.run.withSuccessHandler(function(){ Swal.fire({icon: 'success', title: 'Guardado', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500}); cargarPreguntasAdmin(); }).guardarRespuestaAdmin(rowIndex, txt, esPublico); }
+    function cargarPlantillaAnuncio() { var sel=document.getElementById('adminPlantillaSelect'); var k=sel.value; if(!k)return; var t=PLANTILLAS[k]; document.getElementById('adminAnuncioTitulo').value=t.titulo; document.getElementById('adminAnuncioCuerpo').value=t.cuerpo; }
+    
+    // ANUNCIOS (ÍNDICE)
+    function cargarListaAnuncios() { 
+        google.script.run.withSuccessHandler(function(lista){ 
+            datosAnunciosGlobal = lista; 
+            var tbody = document.getElementById('listaAnunciosAdmin'); 
+            tbody.innerHTML = ""; 
+            lista.forEach(function(a, index){ 
+                var row = `<tr><td class="text-truncate" style="max-width: 150px;">${a.titulo}</td><td><small>${a.inicio} <br> ${a.fin}</small></td><td><button class="btn btn-sm btn-outline-primary" onclick="editarAnuncioDesdeIndice(${index})"><i class="bi bi-pencil"></i></button></td></tr>`; 
+                tbody.innerHTML += row; 
+            }); 
+        }).obtenerListaAnunciosAdmin(); 
+    }
+    
+    function editarAnuncioDesdeIndice(index) { 
+        var a = datosAnunciosGlobal[index];
+        document.getElementById('adminAnuncioRowIndex').value = a.rowIndex; 
+        document.getElementById('tituloFormAnuncio').innerText = "Editando Anuncio"; 
+        document.getElementById('adminAnuncioTitulo').value = a.titulo; 
+        document.getElementById('adminAnuncioCuerpo').value = a.cuerpo; 
+        document.getElementById('adminAnuncioInicio').value = a.inicio; 
+        document.getElementById('adminAnuncioFin').value = a.fin; 
+        document.getElementById('adminAnuncioImg').value = a.imagen; 
+    }
+    
+    function limpiarFormAnuncio() { 
+        document.getElementById('adminAnuncioRowIndex').value = "0"; 
+        document.getElementById('tituloFormAnuncio').innerText = "Nuevo Anuncio"; 
+        document.getElementById('adminAnuncioTitulo').value = ""; 
+        document.getElementById('adminAnuncioCuerpo').value = ""; 
+        document.getElementById('adminAnuncioInicio').value = ""; 
+        document.getElementById('adminAnuncioFin').value = ""; 
+        document.getElementById('adminAnuncioImg').value = ""; 
+        // Reseteamos el checkbox
+        document.getElementById('adminAnuncioEnviarCorreo').checked = false; 
+    }
+    function guardarAnuncioAdmin() { 
+        var idx = parseInt(document.getElementById('adminAnuncioRowIndex').value); 
+        var tit = document.getElementById('adminAnuncioTitulo').value; 
+        var cuer = document.getElementById('adminAnuncioCuerpo').value; 
+        var ini = document.getElementById('adminAnuncioInicio').value; 
+        var fin = document.getElementById('adminAnuncioFin').value; 
+        var img = document.getElementById('adminAnuncioImg').value; 
+        
+        // CAPTURAMOS EL CHECKBOX
+        var enviar = document.getElementById('adminAnuncioEnviarCorreo').checked; 
+
+        if(!tit || !cuer) return Swal.fire('Faltan datos', 'Título y mensaje requeridos', 'warning'); 
+        
+        // Mensaje de carga mientras envía el correo
+        Swal.fire({ title: 'Guardando...', didOpen: () => { Swal.showLoading() } });
+
+        google.script.run.withSuccessHandler(function() { 
+            Swal.fire('Guardado', 'Anuncio actualizado', 'success'); 
+            limpiarFormAnuncio(); 
+            cargarListaAnuncios(); 
+        }).guardarAnuncioAdmin(idx, tit, cuer, ini, fin, img, enviar); // Pasamos 'enviar' al final
+    }
+    
+    // --- CONFIGURACIÓN ---
+    function cargarConfiguracion() {
+        google.script.run.withSuccessHandler(function(conf){
+            if(conf) {
+                document.getElementById('confTitulo').value = conf.titulo || "";
+                document.getElementById('confSubtitulo').value = conf.subtitulo || "";
+                document.getElementById('confImagen').value = conf.imagen || "";
+            }
+        }).obtenerConfiguracionAdmin();
+    }
+    function guardarConfiguracion() {
+        var t = document.getElementById('confTitulo').value;
+        var s = document.getElementById('confSubtitulo').value;
+        var i = document.getElementById('confImagen').value;
+        google.script.run.withSuccessHandler(function(){ Swal.fire('Configuración Guardada', 'Los cambios se verán reflejados en el portal del estudiante.', 'success'); }).guardarConfiguracionAdmin(t, s, i);
+    }
+
+    // --- MODALES PREVIEW (COPIADO DE STUDENT) ---
+    function abrirModalDetalleEvento(titulo, start, end, props) { document.getElementById('modalTitulo').innerText = titulo; var h1 = start ? start.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '--:--'; var h2 = end ? end.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '--:--'; document.getElementById('modalHorario').innerText = (start ? start.toLocaleDateString() : '') + " | " + h1 + " - " + h2; document.getElementById('modalProfesor').innerText = props.profesor || '-'; document.getElementById('modalAula').innerText = props.aula || 'Virtual'; document.getElementById('modalTema').innerText = props.tema || 'Sin tema'; var htmlWeb = ""; var htmlICS = ""; var textGoogle = ""; if(props.profesor) { textGoogle += "👨‍🏫 Prof: " + props.profesor + "\n"; htmlICS += "<b>Profesor:</b> " + props.profesor + "<br>"; } if(props.tema) { textGoogle += "📚 Tema: " + props.tema + "\n\n"; htmlICS += "<b>Tema:</b> " + props.tema + "<br><br>"; } var entTexto = ""; if (props.rawSesion && props.rawSesion.entregables && Array.isArray(props.rawSesion.entregables)) { entTexto = props.rawSesion.entregables.map(e => e.nombre).join(', '); } else { entTexto = props.entregables || ""; } if (entTexto) { htmlWeb += `<div class="alert alert-danger py-2 mb-2"><i class="bi bi-exclamation-circle-fill me-2"></i><strong>Entregable:</strong> ${entTexto}</div>`; textGoogle += "⚠️ ENTREGABLE: " + entTexto + "\n"; htmlICS += "<b>⚠️ ENTREGABLE:</b> " + entTexto + "<br>"; } if (props.indicaciones) { htmlWeb += `<div class="mb-2 p-2 bg-light border rounded text-secondary"><i class="bi bi-megaphone-fill me-2 text-warning"></i>${linkify(props.indicaciones)}</div>`; textGoogle += "📢 NOTA: " + props.indicaciones + "\n"; htmlICS += "<b>NOTA:</b> " + props.indicaciones + "<br>"; } var listaLecturas = []; if (Array.isArray(props.lecturas)) listaLecturas = props.lecturas; else if (props.lecturas) listaLecturas = [{titulo: props.lecturas}]; if (listaLecturas.length > 0) { htmlWeb += `<div class="mb-2"><strong class="text-primary"><i class="bi bi-book me-1"></i>Lecturas:</strong><ul class="mb-0 ps-3">`; textGoogle += "\n📖 LECTURAS:"; htmlICS += "<br><b>📖 LECTURAS:</b><ul>"; listaLecturas.forEach(l => { var t = l.titulo || l.texto || "Lectura"; var link = l.link || ""; var txtWeb = link ? `<a href="${link}" target="_blank" class="text-decoration-none fw-bold">${t} <i class="bi bi-box-arrow-up-right small"></i></a>` : t; htmlWeb += `<li>${txtWeb}</li>`; textGoogle += "\n• " + t; if(link) textGoogle += "\n   Ver lectura: " + link; var txtICS = link ? `<a href="${link}">${t}</a>` : t; htmlICS += `<li>${txtICS}</li>`; }); htmlWeb += `</ul></div>`; textGoogle += "\n"; htmlICS += "</ul>"; } if (props.video) { htmlWeb += `<div class="mt-3"><a href="${props.video}" target="_blank" class="btn btn-outline-danger w-100"><i class="bi bi-youtube me-2"></i> Ver Video de Enrique</a></div>`; textGoogle += "\n🎥 CLASE GRABADA:\nVer video: " + props.video + "\n"; htmlICS += `<br><a href="${props.video}"><b>🎥 VER VIDEO DE ENRIQUE</b></a><br>`; } document.getElementById('modalContenidoDetalle').innerHTML = htmlWeb; var linkG = generarLinkGoogle(titulo, start, end, textGoogle, props.aula); document.getElementById('btnAddToGoogle').href = linkG; var btnApple = document.getElementById('btnAddToApple'); btnApple.dataset.icsTitle = titulo; btnApple.dataset.icsDesc = textGoogle; btnApple.dataset.icsHtml = htmlICS; btnApple.dataset.icsLoc = props.aula || ""; btnApple.dataset.icsStart = start.toISOString(); btnApple.dataset.icsEnd = end ? end.toISOString() : start.toISOString(); btnApple.onclick = function(e) { if(e) e.preventDefault(); descargarICS(this); }; var btnCurso = document.getElementById('btnIrACurso'); btnCurso.onclick = function() { var index = datosCursosGlobal.findIndex(function(c) { return c.nombre === titulo; }); if (index !== -1) { bootstrap.Modal.getInstance(document.getElementById('eventoModal')).hide(); abrirDetalleCurso(index); } }; new bootstrap.Modal(document.getElementById('eventoModal')).show(); }
+    function descargarICS(btn) { var titulo = btn.dataset.icsTitle; var desc = btn.dataset.icsDesc; var descHtml = btn.dataset.icsHtml; var loc = btn.dataset.icsLoc; var start = btn.dataset.icsStart.replace(/-|:|\.\d\d\d/g, ""); var end = btn.dataset.icsEnd.replace(/-|:|\.\d\d\d/g, ""); var icsContent = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//PortalMBA//ES\nBEGIN:VEVENT\nSUMMARY:" + titulo + "\nDTSTART:" + start + "\nDTEND:" + end + "\nLOCATION:" + loc + "\nDESCRIPTION:" + desc.replace(/\n/g, "\\n") + "\nX-ALT-DESC;FMTTYPE=text/html:<!DOCTYPE html><html><body>" + descHtml + "</body></html>\nEND:VEVENT\nEND:VCALENDAR"; var blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' }); var link = document.createElement('a'); link.href = window.URL.createObjectURL(blob); link.setAttribute('download', 'evento.ics'); document.body.appendChild(link); link.click(); document.body.removeChild(link); }
+    function abrirDetalleCurso(index) { var curso = datosCursosGlobal[index]; if (!curso) return; document.getElementById('tituloDetalleCurso').innerText = curso.nombre; document.getElementById('headerDetalleCurso').style.backgroundColor = curso.color; document.getElementById('profesorDetalleCurso').innerText = curso.profesor || "TBA"; var divProf = document.getElementById('profesorDetalleCurso'); var existingInfo = document.getElementById('extraInfoProfesor'); if(existingInfo) existingInfo.remove(); if (curso.infoProfesor) { var p = curso.infoProfesor; var htmlContact = '<div id="extraInfoProfesor" class="mt-2 small text-muted">'; var fixUrl = function(url) { if (!url) return "#"; var s = url.toString().trim(); if (s === "") return "#"; return s.startsWith("http") ? s : "https://" + s; }; if(p.email1) { var icon1 = p.pref == 1 ? '<i class="bi bi-star-fill text-warning me-1"></i>' : '<i class="bi bi-envelope me-1"></i>'; var style1 = p.pref == 1 ? 'fw-bold text-dark' : ''; htmlContact += `<div class="${style1}">${icon1} <a href="mailto:${p.email1}" class="text-decoration-none text-reset">${p.email1}</a></div>`; } if(p.email2) { var icon2 = p.pref == 2 ? '<i class="bi bi-star-fill text-warning me-1"></i>' : '<i class="bi bi-envelope me-1"></i>'; var style2 = p.pref == 2 ? 'fw-bold text-dark' : ''; htmlContact += `<div class="${style2}">${icon2} <a href="mailto:${p.email2}" class="text-decoration-none text-reset">${p.email2}</a></div>`; } if(p.celular) { var num = p.celular.toString().replace(/\D/g,''); htmlContact += `<div class="mt-1"><i class="bi bi-whatsapp text-success me-1"></i> <a href="https://wa.me/${num}" target="_blank" class="text-decoration-none text-reset">${p.celular}</a></div>`; } if(p.linkedin) { htmlContact += `<div class="mt-1"><i class="bi bi-linkedin text-primary me-1"></i> <a href="${fixUrl(p.linkedin)}" target="_blank" class="text-decoration-none">Ver Linkedin</a></div>`; } if(p.instagram) { htmlContact += `<div class="mt-1"><i class="bi bi-instagram text-danger me-1"></i> <a href="${fixUrl(p.instagram)}" target="_blank" class="text-decoration-none">Instagram</a></div>`; } if(p.tiktok) { htmlContact += `<div class="mt-1"><i class="bi bi-tiktok text-dark me-1"></i> <a href="${fixUrl(p.tiktok)}" target="_blank" class="text-decoration-none">TikTok</a></div>`; } htmlContact += '</div>'; divProf.insertAdjacentHTML('afterend', htmlContact); } var btnDrive = document.getElementById('btnDriveCurso'); if(curso.drive) { btnDrive.href = curso.drive; btnDrive.classList.remove('d-none'); } else { btnDrive.classList.add('d-none'); } var tbodyCrit = document.getElementById('tablaCalculadora'); tbodyCrit.innerHTML = ""; if (curso.criterios && curso.criterios.length > 0) { curso.criterios.forEach(crit => { var raw = parseFloat(crit.peso.toString().replace('%','')); var factor = (raw <= 1 && raw > 0) ? raw : (raw / 100); var label = (raw <= 1 && raw > 0) ? (raw * 100) + '%' : raw + '%'; tbodyCrit.innerHTML += '<tr><td>'+crit.agrupador+'</td><td>'+label+'</td><td><input type="number" class="form-control form-control-sm input-nota" data-peso="'+factor+'" min="0" max="20" placeholder="0" oninput="recalcularPromedio()"></td></tr>'; }); } else { tbodyCrit.innerHTML = "<tr><td colspan='3' class='text-center'>Sin pesos definidos</td></tr>"; } document.getElementById('resultadoPromedio').innerText = "-"; var divAlerta = document.getElementById('alertaAsistencia'); if (curso.esCurso) { if (curso.maxFaltas > 0) { divAlerta.innerHTML = '<div class="alert alert-warning d-flex align-items-center p-2"><i class="bi bi-exclamation-triangle-fill fs-4 me-3"></i><div><strong>Asistencia:</strong> Máximo <strong>'+curso.maxFaltas+' clases</strong> permitidas (20%).</div></div>'; } else { divAlerta.innerHTML = '<div class="alert alert-danger d-flex align-items-center p-2"><i class="bi bi-slash-circle-fill fs-4 me-3"></i><div><strong>Asistencia:</strong> No se permiten faltas.</div></div>'; } } else { divAlerta.innerHTML = ""; } var tbodyBib = document.getElementById('listaBibliografia'); tbodyBib.innerHTML = ""; if (curso.bibliografia && curso.bibliografia.length > 0) { curso.bibliografia.forEach(lib => { var idBadge = lib.id ? '<span class="badge bg-primary">'+lib.id+'</span>' : '<i class="bi bi-book text-muted"></i>'; var contenidoHTML = ""; if (lib.link && lib.link.trim() !== "") { contenidoHTML = `<a href="${lib.link}" target="_blank" class="text-decoration-none fw-bold text-primary text-break"><i class="bi bi-box-arrow-up-right me-1 small"></i>${lib.texto}</a>`; } else { contenidoHTML = linkify(lib.texto); } var etiquetas = lib.sesiones.map(f => '<span class="badge bg-light text-dark border me-1">'+f+'</span>').join(''); tbodyBib.innerHTML += `<tr><td class="text-center align-middle" style="width: 60px;">${idBadge}</td><td class="align-middle">${contenidoHTML}</td><td class="align-middle text-end" style="width: 120px;">${etiquetas}</td></tr>`; }); } else { tbodyBib.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Sin bibliografía asignada.</td></tr>'; } renderCronograma(curso, index); new bootstrap.Modal(document.getElementById('modalDetalleCurso')).show(); }
+    function recalcularPromedio(){ var s=0; document.querySelectorAll('.input-nota').forEach(i=>{ var w=parseFloat(i.dataset.peso), v=parseFloat(i.value); if(!isNaN(v)) s+=v*w; }); var e=document.getElementById('resultadoPromedio'); e.innerText=s.toFixed(2); e.className="fw-bold fs-5 text-center "+(s>=13?"text-success":"text-danger"); }
+    function testEmailResumen() { Swal.fire({ title: 'Enviando prueba...', text: 'Por favor espera.', didOpen: () => { Swal.showLoading() } }); google.script.run.withSuccessHandler(function(res){ Swal.close(); if(res === "CORREO_ENVIADO") { Swal.fire('¡Enviado!', 'Revisa tu bandeja de entrada (Admin).', 'success'); } else { Swal.fire('Error', 'No autorizado o fallo en el servidor.', 'error'); } }).enviarResumenPrueba(); }
+    function abrirPortalEstudiante() { google.script.run.withSuccessHandler(function(url) { if(url) window.open(url, '_blank'); else Swal.fire('Error','Debes implementar la Web App primero','error'); }).obtenerUrlOficial(); }
+    // --- FUNCIÓN NUEVA PARA EL MÓDULO DE INGLÉS ---
+  function renderEnglishSchedule() {
+      // Datos transcritos de la imagen (2026)
+      const schedule = [
+          { mes: "Enero", inicio: "12 de enero", fin: "18 de enero", examen: "23 de enero", dateRef: "2026-01-23" },
+          { mes: "Febrero", inicio: "09 de febrero", fin: "15 de febrero", examen: "20 de febrero", dateRef: "2026-02-20" },
+          { mes: "Marzo", inicio: "09 de marzo", fin: "15 de marzo", examen: "20 de marzo", dateRef: "2026-03-20" },
+          { mes: "Abril", inicio: "13 de abril", fin: "19 de abril", examen: "24 de abril", dateRef: "2026-04-24" },
+          { mes: "Mayo", inicio: "11 de mayo", fin: "17 de mayo", examen: "22 de mayo", dateRef: "2026-05-22" },
+          { mes: "Junio", inicio: "08 de junio", fin: "14 de junio", examen: "19 de junio", dateRef: "2026-06-19" },
+          { mes: "Julio", inicio: "06 de julio", fin: "12 de julio", examen: "17 de julio", dateRef: "2026-07-17" },
+          { mes: "Agosto", inicio: "10 de agosto", fin: "16 de agosto", examen: "21 de agosto", dateRef: "2026-08-21" },
+          { mes: "Septiembre", inicio: "07 de septiembre", fin: "13 de septiembre", examen: "18 de septiembre", dateRef: "2026-09-18" },
+          { mes: "Octubre", inicio: "05 de octubre", fin: "11 de octubre", examen: "16 de octubre", dateRef: "2026-10-16" },
+          { mes: "Noviembre", inicio: "02 de noviembre", fin: "08 de noviembre", examen: "13 de noviembre", dateRef: "2026-11-13" }
+      ];
+
+      const tbody = document.getElementById('tablaInglesBody');
+      tbody.innerHTML = "";
+      
+      // Fecha actual para calcular estados
+      const today = new Date();
+      // Forzamos 2026 para pruebas (o usa new Date() real si ya estás en 2026)
+      // const today = new Date("2026-04-15"); 
+
+      schedule.forEach(row => {
+          // Lógica simple para estado (Visual)
+          let fechaExamen = new Date(row.dateRef);
+          let estadoBadge = '<span class="badge bg-secondary">Futuro</span>';
+          let rowClass = "";
+
+          // Ajustamos horas para comparar bien
+          fechaExamen.setHours(23,59,59);
+
+          if (today > fechaExamen) {
+              estadoBadge = '<span class="badge bg-light text-muted">Finalizado</span>';
+              rowClass = "table-light text-muted"; // Gris para pasados
+          } else {
+              // Si es el próximo más cercano (aprox)
+              let diffTime = Math.abs(fechaExamen - today);
+              let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+              if (diffDays <= 30 && diffDays > 0) {
+                  estadoBadge = '<span class="badge bg-success">¡Próximo!</span>';
+                  rowClass = "table-warning fw-bold"; // Resaltar el actual
+              } else {
+                  estadoBadge = '<span class="badge bg-primary">Abierto</span>';
+              }
+          }
+
+          tbody.innerHTML += `
+              <tr class="${rowClass}">
+                  <td class="fw-bold">${row.mes}</td>
+                  <td>${row.inicio}</td>
+                  <td>${row.fin}</td>
+                  <td class="text-danger">${row.examen}</td>
+                  <td>${estadoBadge}</td>
+              </tr>
+          `;
+      });
+  }
+</script>
+</body>
+</html>
