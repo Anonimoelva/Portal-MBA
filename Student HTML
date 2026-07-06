@@ -1,0 +1,2092 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js'></script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.min.css">
+  
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <style>
+    :root { --bg-body: #f4f6f9; --bg-card: #ffffff; --text-color: #212529; }
+    [data-bs-theme="dark"] { --bg-body: #212529; --bg-card: #2c3034; --text-color: #f8f9fa; }
+    body { background-color: var(--bg-body); font-family: 'Roboto', sans-serif; padding-bottom: 70px; color: var(--text-color); transition: background-color 0.3s; }
+    
+    .nav-tabs .nav-link { color: #6c757d; font-weight: 500; }
+    .nav-tabs .nav-link.active { color: #0d6efd; font-weight: bold; border-bottom: 3px solid #0d6efd; background: transparent; }
+    
+    /* --- TABS DESLIZABLES EN MÓVIL (SCROLL HORIZONTAL) --- */
+    .modal-tabs-scroll {
+        display: flex; flex-wrap: nowrap !important; overflow-x: auto; 
+        -webkit-overflow-scrolling: touch; padding-bottom: 10px; gap: 10px; 
+        border-bottom: 1px solid #dee2e6; margin-bottom: 15px; scrollbar-width: none;
+    }
+    .modal-tabs-scroll::-webkit-scrollbar { display: none; } 
+    .modal-tabs-scroll .nav-item { flex: 0 0 auto; } 
+    .modal-tabs-scroll .nav-link {
+        border-radius: 50rem !important; background-color: #f1f3f5; color: #495057; 
+        padding: 8px 16px; font-size: 0.9rem; border: 1px solid transparent; white-space: nowrap;
+    }
+    .modal-tabs-scroll .nav-link.active {
+        background-color: #0d6efd !important; color: white !important; box-shadow: 0 4px 6px rgba(13,110,253,0.2);
+    }
+    
+    /* TARJETAS */
+    .card-custom { background: var(--bg-card); border: none; border-radius: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); margin-bottom: 15px; transition: transform 0.2s; cursor: pointer; }
+    .card-custom:hover { transform: translateY(-3px); box-shadow: 0 8px 15px rgba(0,0,0,0.1); }
+    
+    /* ANUNCIOS */
+    .anuncio-box {
+        background: var(--bg-card); border-left: none; border-radius: 12px; 
+        padding: 0; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        cursor: pointer; overflow: hidden; transition: transform 0.2s;
+    }
+    .anuncio-box:hover { transform: translateY(-3px); box-shadow: 0 8px 15px rgba(0,0,0,0.1); }
+    .anuncio-img { width: 100%; height: 160px; object-fit: cover; }
+    
+    /* EVALUACIONES */
+    .evaluacion-card { transition: all 0.2s ease; cursor: pointer; border-left: 4px solid #dc3545; }
+    .evaluacion-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(220, 53, 69, 0.2); background-color: #fff8f8; }
+    
+    /* --- QA ZOOM --- */
+    .qa-img {
+        max-width: 100%; height: auto; max-height: 200px; object-fit: contain;
+        border-radius: 8px; border: 1px solid #dee2e6; cursor: zoom-in; display: block; margin-top: 10px; transition: transform 0.2s;
+    }
+    .qa-img:hover { transform: scale(1.02); }
+    #imgZoomFull { width: 100%; height: auto; object-fit: contain; }
+
+    .text-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; white-space: normal; line-height: 1.4; max-width: 100%; }
+    .link-mask { display: inline-block; background-color: #e7f1ff; color: #0d6efd; padding: 2px 8px; border-radius: 20px; font-weight: 500; text-decoration: none; font-size: 0.85rem; margin: 0 2px; border: 1px solid #cff4fc; }
+    .link-mask:hover { background-color: #0d6efd; color: white; text-decoration: none; }
+
+    /* MARKDOWN */
+    .markdown-body ul, .markdown-body ol { padding-left: 20px; margin-bottom: 10px; }
+    .markdown-body li { margin-bottom: 4px; }
+    .markdown-body p { margin-bottom: 10px; }
+    .markdown-body a { display: inline-block; background-color: #e7f1ff; color: #0d6efd; padding: 4px 12px; border-radius: 20px; font-weight: 600; text-decoration: none; font-size: 0.85rem; border: 1px solid #cff4fc; margin-top: 4px; transition: all 0.2s; }
+    .markdown-body a:hover { background-color: #0d6efd; color: white; text-decoration: none; box-shadow: 0 2px 5px rgba(13, 110, 253, 0.3); transform: translateY(-1px); }
+    .markdown-body a::before { content: "\F1EB"; font-family: "bootstrap-icons"; margin-right: 5px; font-weight: normal; }
+
+    /* CALENDARIO */
+    #calendar-container { max-width: 1100px; margin: 0 auto; background: var(--bg-card); padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .mi-evento-card { cursor: pointer; background-color: #fff; border-left: 3px solid #ddd; border-radius: 3px; padding: 2px 4px; margin-bottom: 2px; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .evento-hora { color: #6c757d; font-weight: 500; margin-right: 4px; font-size: 0.7rem; }
+    
+    /* --- BOTÓN FLOTANTE (GLOBO AZUL) --- */
+    .fab {
+        position: fixed;
+        bottom: 30px;        /* Posición por defecto en PC */
+        right: 30px;
+        width: 60px;
+        height: 60px;
+        background-color: #0d6efd;
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 28px;
+        box-shadow: 0 4px 15px rgba(13, 110, 253, 0.5);
+        cursor: pointer;
+        z-index: 9999;       /* ¡CRÍTICO! Asegura que esté encima de todo */
+        transition: transform 0.2s, background-color 0.2s;
+    }
+
+    .fab:hover {
+        transform: scale(1.1);
+        background-color: #0b5ed7;
+    }
+
+    /* AJUSTE PARA MÓVIL (Para que no choque con la barra de abajo) */
+    @media (max-width: 768px) {
+        .fab {
+            bottom: 80px;    /* Lo subimos para que no lo tape el menú inferior */
+            right: 20px;
+            width: 55px;
+            height: 55px;
+            font-size: 24px;
+        }
+    }
+    .bell-shake { animation: shake 2s infinite; }
+    @keyframes shake { 0% { transform: rotate(0deg); } 10% { transform: rotate(15deg); } 20% { transform: rotate(-10deg); } 30% { transform: rotate(5deg); } 40% { transform: rotate(-5deg); } 50% { transform: rotate(0deg); } 100% { transform: rotate(0deg); } }
+
+    /* AGENDA HORIZONTAL */
+    .agenda-scroller { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+    .agenda-scroller::-webkit-scrollbar { height: 4px; }
+    .agenda-scroller::-webkit-scrollbar-thumb { background-color: #ccc; border-radius: 4px; }
+
+    .day-card {
+        background: #fff; min-width: 90px; height: 100px;
+        border-radius: 8px; border: 1px solid #e5e7eb;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        cursor: pointer; transition: all 0.2s;
+        color: var(--text-color); position: relative;
+    }
+    .day-card:hover { transform: translateY(-2px); border-color: #0d6efd; background-color: #f8f9fa; }
+    .day-card .day-name { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: #6c757d; }
+    .day-card .day-number { font-size: 2rem; font-weight: 800; color: #0d6efd; line-height: 1; margin: 2px 0; }
+    .day-card .event-count { font-size: 0.65rem; background: #e7f1ff; color: #0d6efd; padding: 1px 6px; border-radius: 10px; font-weight: bold; }
+    
+    /* --- NUEVO: TARJETAS DE CUMPLEAÑOS --- */
+    .birthday-card {
+        background: #fff;
+        min-width: 100px; /* Un poco más ancho para el nombre */
+        height: 110px;
+        border-radius: 12px;
+        border: 1px solid #ffeeba; /* Borde amarillito */
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 5px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        transition: transform 0.2s;
+        margin-right: 10px; /* Separación entre tarjetas */
+        position: relative;
+        overflow: hidden;
+    }
+    .birthday-card:hover { transform: translateY(-3px); border-color: #ffc107; box-shadow: 0 4px 8px rgba(255, 193, 7, 0.2); }
+    .birthday-card .b-icon { font-size: 1.5rem; color: #dc3545; margin-bottom: 2px; }
+    .birthday-card .b-name { font-size: 0.75rem; font-weight: 700; color: #495057; line-height: 1.1; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .birthday-card .b-date { font-size: 0.65rem; margin-top: 4px; padding: 2px 6px; border-radius: 10px; background-color: #fff3cd; color: #856404; font-weight: bold; }
+    
+    /* Animación para el cumpleaños de HOY */
+    .birthday-today { border: 2px solid #ffc107; background-color: #fffbef; }
+    .birthday-today .b-icon { animation: bounce 2s infinite; }
+    @keyframes bounce { 0%, 20%, 50%, 80%, 100% {transform: translateY(0);} 40% {transform: translateY(-5px);} 60% {transform: translateY(-3px);} }
+
+    .btn-toggle-collapse { background: none; border: none; color: #6c757d; transition: transform 0.2s ease; padding: 0; }
+    .btn-toggle-collapse[aria-expanded="true"] { transform: rotate(0deg); }
+    .btn-toggle-collapse[aria-expanded="false"] { transform: rotate(-90deg); }
+
+    .modal-popup-alert { z-index: 2000 !important; }
+
+    /* ESTILOS MÓVILES */
+    @media (max-width: 768px) {
+        .navbar { display: none !important; }
+        body { padding-bottom: 80px; padding-top: 15px; }
+        #headerWelcomeImg { width: 60px !important; height: 60px !important; }
+        .col-md-6.border-end { border-right: none !important; border-bottom: 1px solid #eee; padding-bottom: 15px !important; }
+        .mobile-bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 65px;
+            background-color: white; box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            display: flex; justify-content: space-around; align-items: center;
+            z-index: 1050; padding-bottom: 5px;
+        }
+        .nav-item-mobile {
+            color: #6c757d; text-decoration: none;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 0.7rem; width: 100%; height: 100%;
+        }
+        .nav-item-mobile i { font-size: 1.4rem; margin-bottom: 1px; }
+        .nav-item-mobile.active { color: #0d6efd; font-weight: bold; }
+        .nav-tabs { display: none; }
+        .fab { bottom: 80px !important; }
+    }
+    @media (min-width: 769px) { .mobile-bottom-nav { display: none; } }
+    
+    /* --- HEADER COMPACTO FINAL --- */
+        .header-compacto {
+            background: #fff;
+            border-left: 5px solid #0d6efd;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center; /* Centrado verticalmente */
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            border-radius: 8px;
+            gap: 20px; /* Espacio entre bienvenida y agenda */
+        }
+
+        /* Sección Izquierda: Perfil y Texto */
+        .header-profile {
+            flex: 0 0 100%; 
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+            margin-bottom: 0;
+        }
+
+        /* Sección Derecha: Agenda */
+        .header-agenda {
+            flex: 1; /* Ocupa el espacio restante */
+            overflow-x: auto; 
+            white-space: nowrap;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            min-width: 0; /* Evita desbordamiento en flex */
+        }
+        .header-agenda::-webkit-scrollbar { height: 4px; }
+        .header-agenda::-webkit-scrollbar-thumb { background: #e0e0e0; border-radius: 4px; }
+
+        /* Tarjetas */
+        .day-card {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 8px 12px;
+            min-width: 100px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .day-card:hover { transform: translateY(-3px); border-color: #0d6efd; background: #fff; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .day-date { font-weight: 800; font-size: 0.75rem; color: #495057; text-transform: uppercase; }
+        .day-info { font-size: 0.7rem; color: #6c757d; margin-top: 3px; }
+
+        /* Cumpleaños */
+        .day-card.is-bday { background: #fff3cd; border: 1px solid #ffecb5; }
+        .day-card.is-bday .day-date { color: #856404; }
+
+        /* DESKTOP: Distribución Horizontal */
+        @media (min-width: 992px) {
+            .header-profile { 
+                flex: 0 0 35%; /* Ancho para el texto de bienvenida */
+                border-bottom: none; 
+                padding-bottom: 0; 
+                border-right: 1px solid #eee; 
+                padding-right: 20px; 
+            }
+        }
+      /* ================================================================= */
+      /* 🌑 CSS MODO OSCURO - VERSIÓN FINAL CORREGIDA (V3) 🌑 */
+      /* ================================================================= */
+
+      /* --- 1. GLOBAL Y FONDOS --- */
+      [data-bs-theme="dark"] body { background-color: #212529; color: #e0e0e0; }
+      [data-bs-theme="dark"] .bg-light { background-color: #212529 !important; }
+      [data-bs-theme="dark"] .bg-white { background-color: #2c3034 !important; }
+      [data-bs-theme="dark"] .text-dark { color: #f8f9fa !important; }
+      [data-bs-theme="dark"] .text-muted { color: #adb5bd !important; }
+      [data-bs-theme="dark"] strong { color: #fff !important; }
+
+      /* --- 2. HEADER Y BIENVENIDA --- */
+      [data-bs-theme="dark"] .header-compacto {
+          background: #2c3034 !important;
+          border-left: 5px solid #0d6efd;
+          color: #e0e0e0;
+          box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      }
+      [data-bs-theme="dark"] .header-profile { border-color: #495057; }
+      [data-bs-theme="dark"] #headerWelcomeTitle { color: #fff !important; }
+
+      /* --- 3. AGENDA (TARJETAS DÍAS) --- */
+      [data-bs-theme="dark"] .day-card {
+          background-color: #343a40;
+          border-color: #495057;
+          color: #e0e0e0;
+      }
+      [data-bs-theme="dark"] .day-card:hover { border-color: #0d6efd; background-color: #495057; }
+      [data-bs-theme="dark"] .day-date { color: #ced4da; }
+      /* Cumpleaños */
+      [data-bs-theme="dark"] .day-card.is-bday { background-color: #423002; border-color: #ffc107; }
+      [data-bs-theme="dark"] .day-card.is-bday .day-date { color: #ffc107; }
+
+      /* --- 4. LISTA DE CURSOS (DASHBOARD) --- */
+      [data-bs-theme="dark"] .card-custom {
+          background-color: #2c3034;
+          box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+      }
+      /* SOLUCIÓN AVANCE: Hace visible el badge de horas y la barra vacía */
+      [data-bs-theme="dark"] .card-custom .badge.bg-light {
+          background-color: #495057 !important; /* Gris medio */
+          color: #fff !important;
+          border: 1px solid #6c757d !important;
+      }
+      [data-bs-theme="dark"] .progress {
+          background-color: #495057; /* Fondo de la barra más oscuro */
+      }
+
+      /* --- 5. MODALES (GENERAL) --- */
+      [data-bs-theme="dark"] .modal-content {
+          background-color: #2c3034;
+          color: #e0e0e0;
+          border: 1px solid #495057;
+      }
+      [data-bs-theme="dark"] .modal-header, 
+      [data-bs-theme="dark"] .modal-footer { border-color: #495057; }
+      [data-bs-theme="dark"] .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+      
+      /* Botones cerrar grises */
+      [data-bs-theme="dark"] .btn-secondary { background-color: #495057; border-color: #6c757d; color: #fff; }
+
+      /* --- 6. FICHA DETALLE DEL CURSO (SOLUCIÓN A TUS ERRORES) --- */
+      
+      /* Textos generales del modal (Aula, Profesor, Tema) */
+      [data-bs-theme="dark"] #modalDetalleCurso .modal-body { color: #e0e0e0; }
+      [data-bs-theme="dark"] #modalDetalleCurso h5, 
+      [data-bs-theme="dark"] #modalDetalleCurso h4, 
+      [data-bs-theme="dark"] #modalDetalleCurso p,
+      [data-bs-theme="dark"] #modalDetalleCurso span { color: #e0e0e0; }
+      
+      /* Botones de Pestañas (Tabs) */
+      [data-bs-theme="dark"] #modalDetalleCurso .nav-pills .nav-link:not(.active) {
+          background-color: #343a40;
+          color: #ced4da;
+          border: 1px solid #495057;
+      }
+
+      /* TABLA CRONOGRAMA Y BIBLIOGRAFÍA */
+      [data-bs-theme="dark"] #modalDetalleCurso .table {
+          color: #e0e0e0;
+          border-color: #495057;
+      }
+      [data-bs-theme="dark"] #modalDetalleCurso .table thead th {
+          background-color: #212529;
+          color: #fff;
+          border-bottom: 1px solid #6c757d;
+      }
+      [data-bs-theme="dark"] #modalDetalleCurso .table tbody td {
+          border-color: #495057;
+      }
+      [data-bs-theme="dark"] #modalDetalleCurso .table-hover tbody tr:hover {
+          background-color: rgba(255,255,255,0.05);
+      }
+
+      /* SOLUCIÓN BIBLIOGRAFÍA: Cuadraditos de uso en clase */
+      [data-bs-theme="dark"] #modalDetalleCurso .table tbody span.border {
+          border-color: #adb5bd !important; /* Borde gris claro visible */
+          color: #e0e0e0;
+      }
+
+      /* LISTA DE EVALUACIONES (SOLUCIÓN TÍTULOS) */
+      /* Tarjeta de evaluación individual */
+      [data-bs-theme="dark"] #listaEvaluaciones .evaluacion-card {
+          background-color: #343a40 !important;
+          border: 1px solid #495057 !important;
+          border-left: 4px solid #dc3545 !important; /* Mantiene borde rojo */
+      }
+      /* Títulos de las evaluaciones */
+      [data-bs-theme="dark"] #listaEvaluaciones h6 {
+          color: #fff !important;
+      }
+      /* Badges de fecha/peso dentro de evaluación */
+      [data-bs-theme="dark"] #listaEvaluaciones .badge.bg-light {
+          background-color: #495057 !important;
+          color: #fff !important;
+          border: 1px solid #6c757d !important;
+      }
+
+      /* Botón Drive y Videos */
+      [data-bs-theme="dark"] .btn-outline-dark {
+          color: #f8f9fa;
+          border-color: #f8f9fa;
+      }
+      [data-bs-theme="dark"] .btn-outline-dark:hover {
+          background-color: #f8f9fa;
+          color: #000;
+      }
+
+      /* --- 7. CALENDARIO COMPLETO --- */
+      [data-bs-theme="dark"] .fc { color: #e0e0e0; }
+      [data-bs-theme="dark"] .fc-theme-standard td, 
+      [data-bs-theme="dark"] .fc-theme-standard th { border-color: #495057; }
+      [data-bs-theme="dark"] .fc .fc-list-event:hover td { background-color: #495057; }
+      [data-bs-theme="dark"] .fc-day-today { background-color: rgba(255,255,255,0.05) !important; }
+      [data-bs-theme="dark"] .fc .fc-button-primary { background-color: #343a40; border-color: #495057; }
+      [data-bs-theme="dark"] .fc .fc-button-primary:not(:disabled).fc-button-active { background-color: #0d6efd; }
+
+        /* ================================================= */
+        /* 🌑 CORRECCIONES FINALES MODO OSCURO (FICHA CURSO) 🌑 */
+        /* ================================================= */
+        
+        /* 1. Corrección de nombre: Usamos #modalDetalleCurso */
+        [data-bs-theme="dark"] #modalDetalleCurso .table thead th {
+            color: #fff !important;       /* Texto blanco puro */
+            background-color: #2c3034;    /* Fondo oscuro */
+            border-bottom: 1px solid #6c757d; /* Borde visible */
+        }
+
+        [data-bs-theme="dark"] #modalDetalleCurso .table tbody td {
+            color: #e0e0e0;               /* Texto gris claro */
+            border-bottom: 1px solid #495057;
+        }
+
+        /* 2. Arreglar cuadros vacíos de "Uso en Clase" */
+        [data-bs-theme="dark"] #modalDetalleCurso .table tbody span.border {
+            border-color: #adb5bd !important; /* Gris claro para que se vea el recuadro */
+        }
+
+        /* 3. ARREGLAR BOTONES INVISIBLES (Carpeta Drive, Exportar) */
+        /* Transforma los botones oscuros en botones blancos */
+        [data-bs-theme="dark"] .btn-outline-dark {
+            color: #f8f9fa !important;
+            border-color: #f8f9fa !important;
+        }
+        [data-bs-theme="dark"] .btn-outline-dark:hover {
+            background-color: #f8f9fa !important;
+            color: #000 !important;
+        }
+
+        /* 4. Pestañas inactivas (Cronograma, Evaluaciones...) */
+        [data-bs-theme="dark"] #modalDetalleCurso .nav-pills .nav-link:not(.active) {
+            background-color: #343a40; 
+            color: #ced4da; 
+            border: 1px solid #495057;
+        }
+
+        /* 5. Títulos y textos */
+        [data-bs-theme="dark"] #modalDetalleCurso .text-muted {
+            color: #adb5bd !important; 
+        }
+        [data-bs-theme="dark"] #modalDetalleCurso h5, 
+        [data-bs-theme="dark"] #modalDetalleCurso h4,
+        [data-bs-theme="dark"] #modalDetalleCurso strong {
+            color: #fff !important;
+        }
+        
+        /* 6. Botón Cerrar (Pie del modal) */
+        [data-bs-theme="dark"] .modal-footer .btn-secondary {
+            background-color: #495057;
+            border-color: #6c757d;
+            color: #fff;
+        }
+
+    /* AJUSTES CALENDARIO MÓVIL */
+      @media (max-width: 768px) {
+          .fc-toolbar {
+              flex-direction: column; /* Botones arriba, título abajo */
+              gap: 10px;
+          }
+          .fc-toolbar-title {
+              font-size: 1.2rem !important; /* Título más pequeño */
+          }
+          /* Ajuste para que la lista ocupe toda la pantalla */
+          #calendar-container {
+              padding: 10px !important;
+          }
+      }
+
+    /* ========================================= */
+    /* 📱 OPTIMIZACIÓN CALENDARIO MÓVIL (GRID) 📱 */
+    /* ========================================= */
+    @media (max-width: 768px) {
+        /* 1. Contenedor: Aprovechar todo el ancho */
+        #calendar-container {
+            padding: 5px !important; /* Menos relleno alrededor */
+            margin: 0 -10px; /* Truco para que se pegue a los bordes en pantallas muy chicas */
+        }
+
+        /* 2. Cabecera del Calendario (Toolbar) */
+        .fc-toolbar {
+            flex-wrap: wrap; 
+            gap: 5px;
+            margin-bottom: 10px !important;
+        }
+        .fc-toolbar-title {
+            font-size: 1.1rem !important; /* Título del mes más pequeño */
+            width: 100%;
+            text-align: center;
+            order: 1; /* Poner título arriba */
+        }
+        .fc-toolbar-chunk {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            order: 2; /* Botones abajo del título */
+        }
+
+        /* 3. Celdas de la cuadrícula */
+        .fc-col-header-cell-cushion {
+            font-size: 0.75rem; /* Días de la semana (Lun, Mar) más chicos */
+            text-transform: uppercase;
+        }
+        .fc-daygrid-day-number {
+            font-size: 0.8rem;
+            padding: 2px 4px !important;
+        }
+
+        /* 4. LOS EVENTOS (Lo más importante) */
+        .mi-evento-card.mobile-event {
+            font-size: 0.65rem !important; /* Letra pequeñita para que quepa */
+            padding: 1px 3px !important;
+            margin-bottom: 1px !important;
+            line-height: 1.1;
+            white-space: nowrap;       /* No saltar línea */
+            overflow: hidden;          /* Cortar si es muy largo */
+            text-overflow: ellipsis;   /* Poner "..." al final */
+            border-left-width: 3px !important;
+        }
+        
+        /* Ajustar altura de las celdas para ver más contenido */
+        .fc .fc-daygrid-body-unbalanced .fc-daygrid-day-events {
+            min-height: 2em;
+        }
+    }
+
+  </style>
+</head>
+<body>
+
+  <nav class="navbar navbar-expand-lg mb-3 shadow-sm" style="background-color: var(--bg-card);">
+    <div class="container-fluid" style="max-width: 1600px;">
+      <a class="navbar-brand fw-bold text-primary" href="javascript:void(0)" onclick="location.reload()"><i class="bi bi-mortarboard-fill me-2"></i>Portal MBA</a>
+      <div class="d-flex flex-grow-1 mx-lg-5">
+        <div class="input-group">
+          <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
+          <input type="text" class="form-control bg-light border-start-0" id="globalSearch" placeholder="Buscar cursos, anuncios..." onkeyup="filtrarGlobal()">
+        </div>
+      </div>
+      <div class="d-flex align-items-center">
+         <i class="bi bi-bell fs-5 me-3 text-secondary" id="iconoCampana" style="cursor:pointer;" onclick="gestionarCampana()"></i>
+         <div class="form-check form-switch ms-2">
+            <input class="form-check-input" type="checkbox" id="darkModeSwitch">
+            <label class="form-check-label small" for="darkModeSwitch"><i class="bi bi-moon-stars-fill"></i></label>
+         </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-fluid" style="max-width: 1600px;">
+    
+  <div id="mainHeader" class="header-compacto position-relative">
+        
+        <div class="d-lg-none position-absolute top-0 end-0 p-2 d-flex align-items-center" style="z-index: 1050;">
+            
+            <i class="bi bi-bell-fill text-primary" 
+               id="iconoCampanaMovil" 
+               onclick="gestionarCampana()"
+               style="font-size: 1.4rem; cursor: pointer; margin-right: 15px; display: block;">
+            </i>
+            
+            <div class="form-check form-switch mb-0" style="min-height: 24px;">
+                <input class="form-check-input" type="checkbox" id="darkModeSwitchMovil" style="cursor: pointer;">
+                <label class="form-check-label text-muted small" for="darkModeSwitchMovil" style="margin-top: 2px;">
+                    <i class="bi bi-moon-stars-fill" style="font-size: 0.9rem;"></i>
+                </label>
+            </div>
+        </div>
+
+        <div class="header-profile">
+            <div class="d-flex align-items-start">
+                <div class="me-3 flex-shrink-0">
+                    <i id="headerWelcomeIcon" class="bi bi-person-circle text-primary" style="font-size: 3.5rem;"></i>
+                    <img id="headerWelcomeImg" src="" class="rounded-circle shadow-sm border" style="width: 60px; height: 60px; object-fit: cover; display: none;">
+                </div>
+                <div style="min-width: 0;"> 
+                    <h5 class="mb-1 fw-bold text-dark pe-5" id="headerWelcomeTitle">Cargando...</h5>
+                    <p class="text-muted small mb-0 pe-5" id="headerWelcomeBody" style="line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="header-agenda" id="agendaUnificadaContainer">
+            <div class="d-flex align-items-center text-muted small ms-2">
+                <div class="spinner-border spinner-border-sm text-primary me-2"></div> Cargando...
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs nav-fill mb-4" id="myTab" role="tablist">
+      <li class="nav-item"><button class="nav-link active" id="home-tab" data-bs-toggle="tab" data-bs-target="#home">📊 Resumen</button></li>
+      <li class="nav-item"><button class="nav-link" id="calendar-tab" data-bs-toggle="tab" data-bs-target="#calendar-pane">📅 Calendario Completo</button></li>
+      <li class="nav-item"><button class="nav-link" id="qa-tab" data-bs-toggle="tab" data-bs-target="#qa-pane">💬 Consultas</button></li>
+      <li class="nav-item">
+      <button class="nav-link" id="english-tab" data-bs-toggle="tab" data-bs-target="#english-pane" onclick="renderEnglishSchedule()">
+        🇺🇸 Inglés
+      </button>
+      </li>
+    </ul>
+
+    <div class="tab-content" id="myTabContent">
+      
+      <div class="tab-pane fade show active" id="home">
+        <div class="row">
+          
+          <div class="col-lg-3 col-md-12 mb-4">
+             <div class="d-flex justify-content-between align-items-center mb-3">
+                 <h5 class="fw-bold text-secondary mb-0"><i class="bi bi-megaphone me-2"></i>Anuncios</h5>
+                 <button class="btn-toggle-collapse" type="button" data-bs-toggle="collapse" data-bs-target="#collapseAnuncios" aria-expanded="true"><i class="bi bi-chevron-down"></i></button>
+             </div>
+             <div class="collapse show" id="collapseAnuncios">
+                 <div id="contenedor-anuncios"><div class="text-center py-3"><div class="spinner-border text-secondary"></div></div></div>
+             </div>
+          </div>
+
+          <div class="col-lg-5 col-md-12 mb-4">
+             <div class="d-flex justify-content-between align-items-center mb-2">
+                 <h5 class="fw-bold text-secondary mb-0"><i class="bi bi-journal-bookmark me-2"></i>Mis Cursos</h5>
+                 <button class="btn-toggle-collapse" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCursosActivos" aria-expanded="true"><i class="bi bi-chevron-down"></i></button>
+             </div>
+             <div class="collapse show mb-4" id="collapseCursosActivos">
+                 <div id="lista-en-curso"></div>
+             </div>
+
+             <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-1">
+                 <h6 class="text-warning small fw-bold mb-0">Por Iniciar</h6>
+                 <button class="btn-toggle-collapse" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCursosPendientes" aria-expanded="false"><i class="bi bi-chevron-down"></i></button>
+             </div>
+             <div class="collapse mb-4" id="collapseCursosPendientes">
+                 <div id="lista-pendiente"></div>
+             </div>
+
+             <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-1">
+                 <h6 class="text-secondary small fw-bold mb-0">Terminados</h6>
+                 <button class="btn-toggle-collapse" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCursosTerminados" aria-expanded="false"><i class="bi bi-chevron-down"></i></button>
+             </div>
+             <div class="collapse" id="collapseCursosTerminados">
+                 <div id="lista-terminado"></div>
+             </div>
+          </div>
+
+          <div class="col-lg-4 col-md-12 mb-4">
+             <div class="d-flex justify-content-between align-items-center mb-3">
+                 <h5 class="fw-bold text-secondary mb-0"><i class="bi bi-hourglass-split me-2"></i>Actividades</h5>
+                 <button class="btn-toggle-collapse" type="button" data-bs-toggle="collapse" data-bs-target="#collapseActividades" aria-expanded="true"><i class="bi bi-chevron-down"></i></button>
+             </div>
+             <div class="collapse show" id="collapseActividades">
+                 <div id="lista-actividades"><p class="text-muted small ms-2">Cargando...</p></div>
+             </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane fade" id="calendar-pane">
+         <div id="calendar-container"><div id='calendar'></div></div>
+      </div>
+
+      <div class="tab-pane fade" id="qa-pane">
+         <div class="row justify-content-center">
+            <div class="col-lg-8">
+               <h5 class="fw-bold mb-4 text-secondary text-center"><i class="bi bi-question-circle me-2"></i>Banco de Consultas</h5>
+               <div class="accordion accordion-flush shadow-sm rounded bg-white" id="accordionQA">
+                  <div class="text-center py-5 text-muted"><div class="spinner-border text-primary mb-2"></div><br>Cargando preguntas...</div>
+               </div>
+            </div>
+         </div>
+      </div>
+      
+      <div class="tab-pane fade" id="english-pane">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="card border-0 shadow-sm p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-primary mb-0"><i class="bi bi-translate me-2"></i>Examen de Suficiencia 2026</h5>
+                        <span class="badge bg-warning text-dark">2026</span>
+                    </div>
+                    <div class="alert alert-info small py-2">
+                        <i class="bi bi-info-circle-fill me-2"></i>Inscripciones: <strong>08:00 AM</strong> (Inicio) - <strong>11:59 PM</strong> (Cierre).
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover table-bordered text-center align-middle small">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Mes</th>
+                                    <th>Inscripción</th>
+                                    <th>Examen</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaInglesBody">
+                                </tbody>
+                        </table>
+                      </div>
+                      <div class="text-end mt-2"><small class="text-muted" style="font-size: 0.7rem;">Fuente: Dirección de Idiomas</small></div>
+                  </div>
+              </div>
+          </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mobile-bottom-nav">
+    <a href="javascript:void(0)" class="nav-item-mobile active" onclick="activarTabMovil('home', this)">
+        <i class="bi bi-grid-fill"></i>
+        <span>Inicio</span>
+    </a>
+    <a href="javascript:void(0)" class="nav-item-mobile" onclick="activarTabMovil('calendar-pane', this)">
+        <i class="bi bi-calendar-event"></i>
+        <span>Agenda</span>
+    </a>
+    <a href="javascript:void(0)" class="nav-item-mobile" onclick="activarTabMovil('qa-pane', this)">
+        <i class="bi bi-chat-dots"></i>
+        <span>Dudas</span>
+    </a>
+    <a href="javascript:void(0)" class="nav-item-mobile" onclick="activarTabMovil('english-pane', this)">
+        <i class="bi bi-translate"></i>
+        <span>Inglés</span>
+    </a>
+    <a href="javascript:void(0)" class="nav-item-mobile" onclick="refrescarAplicacion()">
+        <i class="bi bi-arrow-clockwise"></i>
+        <span>Refresh</span>
+    </a>
+  </div>
+
+  <div class="fab" onclick="new bootstrap.Modal(document.getElementById('modalConsulta')).show()">
+    <i class="bi bi-chat-text-fill"></i>
+  </div>
+
+  <div class="modal fade" id="modalConsulta" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-primary text-white"><h5 class="modal-title">Nueva Consulta</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3 position-relative">
+            <label class="form-label small fw-bold">Tu Nombre</label>
+            <input type="text" class="form-control" id="realInput" list="datalistAlumnos" placeholder="Escribe tu nombre..." autocomplete="off">
+            <datalist id="datalistAlumnos"></datalist>
+          </div>
+          <div class="mb-3"><label class="form-label small fw-bold">Consulta</label><textarea class="form-control" id="txtConsulta" rows="3" placeholder="¿Cuál es tu duda?"></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-primary w-100" onclick="enviarConsulta()">Enviar</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade modal-popup-alert" id="modalPopUpAlerta" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow-lg" style="border-top: 5px solid #dc3545;">
+        <div class="modal-header">
+           <h5 class="modal-title fw-bold text-danger"><i class="bi bi-bell-fill me-2"></i>Nuevo Anuncio</h5>
+           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+           <h5 id="popupTitulo" class="fw-bold mb-3"></h5>
+           <div id="popupCuerpo" class="mb-3 text-muted"></div>
+           <div id="popupImgCont" class="text-center mb-3" style="display:none;"><img id="popupImg" src="" class="img-fluid rounded border"></div>
+           <small class="text-muted d-block text-end" id="popupFecha"></small>
+        </div>
+        <div class="modal-footer">
+           <button type="button" class="btn btn-primary w-100" data-bs-dismiss="modal">Entendido</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalAnuncio" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header bg-primary text-white"><h5 class="modal-title fw-bold" id="tituloAnuncioModal">Anuncio</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+           <div class="mb-3 text-end"><span class="badge bg-light text-dark border fs-6" id="fechaAnuncioModal"></span></div>
+           <div class="mb-4 fs-6" id="cuerpoAnuncioModal"></div>
+           <div id="imgAnuncioContainer" class="text-center" style="display:none;"><img id="imgAnuncioModal" src="" class="img-fluid rounded border shadow-sm" alt="Imagen"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalAgendaDia" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+         <div class="modal-header bg-light">
+             <h5 class="modal-title fw-bold" id="tituloAgendaDia">📅 Agenda</h5>
+             <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+         </div>
+         <div class="modal-body p-0">
+             <div class="list-group list-group-flush" id="listaEventosDia"></div>
+         </div>
+         <div class="modal-footer"><button class="btn btn-secondary w-100" data-bs-dismiss="modal">Cerrar</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalZoomImagen" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+      <div class="modal-content bg-transparent border-0">
+        <div class="modal-body p-0 text-center position-relative">
+           <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3" data-bs-dismiss="modal" style="z-index: 1060; background-color: rgba(0,0,0,0.5); border-radius: 50%; padding: 10px;"></button>
+           <img id="imgZoomFull" src="" class="img-fluid rounded shadow-lg" style="max-height: 90vh;">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalDetalleCurso" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <div class="modal-header text-white" id="headerDetalleCurso"><h4 class="modal-title fw-bold" id="tituloDetalleCurso">Curso</h4><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body p-4">
+           <div class="d-flex justify-content-between align-items-start mb-3">
+              <div class="d-flex align-items-start">
+                  <div class="bg-light rounded-circle p-3 me-3"><i class="bi bi-person-video3 fs-3 text-secondary"></i></div>
+                  <div>
+                      <small class="text-muted text-uppercase fw-bold">Profesor</small>
+                      <h5 class="mb-0" id="profesorDetalleCurso"></h5>
+                  </div>
+              </div>
+              <a href="#" target="_blank" id="btnDriveCurso" class="btn btn-outline-dark d-none"><img src="https://upload.wikimedia.org/wikipedia/commons/1/12/Google_Drive_icon_%282020%29.svg" width="20" class="me-2">Carpeta Drive</a>
+           </div>
+           <div id="alertaAsistencia" class="mb-4"></div>
+           
+           <ul class="nav nav-pills mb-3 modal-tabs-scroll" id="tabDetalle">
+             <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-cronograma">📅 Cronograma</button></li>
+             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-evaluaciones">📝 Evaluaciones</button></li>
+             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-criterios">⚖️ Calc. Notas</button></li>
+             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-bibliografia">📚 Bibliografía</button></li>
+           </ul>
+           
+           <div class="tab-content">
+             <div class="tab-pane fade show active" id="tab-cronograma"><div class="table-responsive"><table class="table table-hover table-sm"><thead class="table-light"><tr><th>Fecha</th><th>Tema / Actividad</th><th>Aula</th><th>Info</th><th>Videos Enrique</th></tr></thead><tbody id="tablaCronograma"></tbody></table></div></div>
+             <div class="tab-pane fade" id="tab-evaluaciones"><div id="listaEvaluaciones"></div></div>
+             <div class="tab-pane fade" id="tab-criterios">
+                <div class="alert alert-info small"><i class="bi bi-calculator me-2"></i>Ingresa tus notas (0-20) para simular tu promedio.</div>
+                <div class="table-responsive"><table class="table table-bordered align-middle"><thead class="bg-light"><tr><th>Criterio</th><th>Peso</th><th>Tu Nota</th></tr></thead><tbody id="tablaCalculadora"></tbody><tfoot class="table-light"><tr><td colspan="2" class="text-end fw-bold">Promedio Simulado:</td><td class="fw-bold fs-5 text-center" id="resultadoPromedio">-</td></tr></tfoot></table></div>
+             </div>
+             <div class="tab-pane fade" id="tab-bibliografia"><div class="table-responsive"><table class="table table-sm table-hover align-middle"><thead class="table-light"><tr><th>Cód</th><th>Recurso</th><th>Uso en Clase</th></tr></thead><tbody id="listaBibliografia"></tbody></table></div></div>
+           </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="eventoModal" tabindex="-1" style="z-index: 1060;">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-light"><h5 class="modal-title fw-bold" id="modalTitulo">Actividad</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <p class="mb-2"><i class="bi bi-clock text-primary me-2"></i><strong>Horario:</strong> <span id="modalHorario"></span></p>
+          <p class="mb-2"><i class="bi bi-person-video3 text-primary me-2"></i><strong>Profesor:</strong> <span id="modalProfesor"></span></p>
+          <p class="mb-2"><i class="bi bi-geo-alt-fill text-danger me-2"></i><strong>Aula:</strong> <span id="modalAula"></span></p>
+          <p class="mb-3"><i class="bi bi-book-half text-success me-2"></i><strong>Tema:</strong> <span id="modalTema"></span></p>
+          <div id="modalContenidoDetalle" class="small"></div>
+          <hr>
+          <label class="form-label small fw-bold text-muted">Exportar a mi calendario:</label>
+          <div class="d-flex gap-2">
+             <a href="#" target="_blank" id="btnAddToGoogle" class="btn btn-outline-danger w-50 btn-sm"><i class="bi bi-google me-1"></i> Google</a>
+             <a href="javascript:void(0)" id="btnAddToApple" class="btn btn-outline-dark w-50 btn-sm"><i class="bi bi-apple me-1"></i> Apple / Outlook</a>
+          </div>
+        </div>
+        <div class="modal-footer bg-light"><button type="button" class="btn btn-primary w-100" id="btnIrACurso"><i class="bi bi-journal-bookmark-fill me-2"></i>Ver Ficha del Curso</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalEntregable" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title fw-bold" id="tituloEntregableModal">Detalle Evaluación</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+             <span class="badge bg-light text-dark border p-2" id="fechaEntregableModal"><i class="bi bi-calendar-event me-1"></i> -</span>
+             <span class="badge bg-warning text-dark p-2" id="pesoEntregableModal">Peso: -</span>
+          </div>
+          <h5 class="fw-bold mb-3" id="nombreEntregableModal">Nombre Tarea</h5>
+          <div class="alert alert-light border">
+             <h6 class="fw-bold text-secondary small text-uppercase"><i class="bi bi-list-check me-2"></i>Instrucciones Específicas:</h6>
+             <div id="infoEspecificaModal" class="mb-3 small text-muted">No hay notas específicas.</div>
+             <hr>
+             <h6 class="fw-bold text-primary small text-uppercase"><i class="bi bi-megaphone me-2"></i>Indicaciones Generales:</h6>
+             <div id="infoGeneralModal" class="small text-muted">Sin indicaciones generales.</div>
+          </div>
+          <div class="text-end text-muted small mt-3">Agrupador: <strong id="grupoEntregableModal">-</strong></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary w-100" data-bs-dismiss="modal">Entendido</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalAgendaDia" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered"> <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold text-primary" id="modalAgendaTitle">Resumen del Día</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body pt-2">
+        <div class="text-muted small mb-3" id="modalAgendaSubtitle">Eventos programados</div>
+        <div id="modalAgendaLista" class="d-grid gap-2"></div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js'></script>
+
+  <script>
+      // --- VARIABLES GLOBALES ---
+      var calendar; 
+      var listaGlobalAlumnos=[]; 
+      var datosCursosGlobal=[]; 
+      var datosAnunciosGlobal=[]; 
+      var datosQAGlobal=[]; 
+      var emailUsuarioGlobal=localStorage.getItem('userEmail')||""; 
+      var estadoSuscripcionGlobal=false;
+      
+      // IMPORTANTE: Definir esto aquí afuera para que todos la vean
+      var mapaAgendaGlobal = {};
+
+    document.addEventListener('DOMContentLoaded', function() {
+       if(localStorage.getItem('darkMode')==='enabled'){ 
+           setDarkMode(true);
+       }
+       
+       var dm=document.getElementById('darkModeSwitch'); 
+       if(dm){ dm.addEventListener('change', function(){ setDarkMode(this.checked); }); }
+       
+       var dmMovil=document.getElementById('darkModeSwitchMovil'); 
+       if(dmMovil){ dmMovil.addEventListener('change', function(){ setDarkMode(this.checked); }); }
+       
+       var savedName=localStorage.getItem('userName'); if(savedName && document.getElementById('realInput')) document.getElementById('realInput').value=savedName;
+       
+       cargarDashboard();
+       iniciarCalendario();
+       verificarEstadoSuscripcion();
+
+       // --- LÓGICA PARA OCULTAR CABECERA AUTOMÁTICAMENTE ---
+       var tabEls = document.querySelectorAll('button[data-bs-toggle="tab"]');
+       tabEls.forEach(function(tabBtn) {
+           tabBtn.addEventListener('shown.bs.tab', function(event) {
+               var header = document.getElementById('mainHeader');
+               
+               if (event.target.id === 'home-tab') {
+                   // CORRECCIÓN AQUÍ: Usamos comillas vacías '' para respetar el CSS (flex)
+                   header.style.display = ''; 
+               } else {
+                   header.style.display = 'none';
+               }
+           });
+       });
+       
+       var tabCal = document.querySelector('button[data-bs-target="#calendar-pane"]');
+       if(tabCal) { tabCal.addEventListener('shown.bs.tab', function(){ if(calendar) calendar.render(); }); }
+    });
+
+    function setDarkMode(enabled) {
+        var dm = document.getElementById('darkModeSwitch');
+        var dmMovil = document.getElementById('darkModeSwitchMovil');
+        
+        if(enabled){
+            document.documentElement.setAttribute('data-bs-theme','dark');
+            localStorage.setItem('darkMode','enabled');
+            if(dm) dm.checked = true;
+            if(dmMovil) dmMovil.checked = true;
+        } else {
+            document.documentElement.setAttribute('data-bs-theme','light');
+            localStorage.setItem('darkMode','disabled');
+            if(dm) dm.checked = false;
+            if(dmMovil) dmMovil.checked = false;
+        }
+    }
+
+    function refrescarAplicacion() {
+        Swal.fire({
+            title: 'Actualizando...',
+            text: 'Obteniendo últimos datos',
+            icon: 'info',
+            allowOutsideClick: false,
+            showConfirmButton: false,
+            timer: 1000
+        });
+        cargarDashboard();
+        google.script.run.withSuccessHandler(function(events){ 
+            if(calendar) {
+                calendar.removeAllEvents();
+                if(events) calendar.addEventSource(events); 
+            }
+        }).obtenerDatosCalendario();
+    }
+
+    function activarTabMovil(targetId, elemento) {
+        // --- NUEVO: Ocultar/Mostrar Cabecera en Móvil ---
+        var header = document.getElementById('mainHeader');
+        if (targetId === 'home') {
+            header.style.display = 'block';
+        } else {
+            header.style.display = 'none';
+        }
+        // ------------------------------------------------
+
+        document.querySelectorAll('.nav-item-mobile').forEach(function(el) { el.classList.remove('active'); });
+        elemento.classList.add('active');
+        
+        var tabOriginal;
+        if(targetId === 'home') tabOriginal = document.querySelector('#home-tab');
+        else if(targetId === 'calendar-pane') tabOriginal = document.querySelector('#calendar-tab');
+        else if(targetId === 'qa-pane') tabOriginal = document.querySelector('#qa-tab');
+        else if(targetId === 'english-pane') tabOriginal = document.querySelector('#english-tab'); 
+
+        if(tabOriginal) {
+            var tabInstance = new bootstrap.Tab(tabOriginal);
+            tabInstance.show();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        
+        if(targetId === 'english-pane') renderEnglishSchedule();
+    }
+
+        function cargarDashboard() {
+        google.script.run.withSuccessHandler(function(data){
+            // Guardamos datos globales
+            datosCursosGlobal = data.cursos;
+            datosAnunciosGlobal = data.anuncios; 
+            datosQAGlobal = data.qa; 
+            listaGlobalAlumnos = data.alumnos || [];
+            
+            setupAutocomplete();
+
+            // ----------------------------------------------------
+            // 1. CONFIGURACIÓN DE BIENVENIDA (Unificado)
+            // ----------------------------------------------------
+            if(data.config) {
+                // Título (Ej: "¡Hola amigos!")
+                document.getElementById('headerWelcomeTitle').innerText = data.config.titulo || "Hola, Estudiante";
+                
+                // Cuerpo/Subtítulo (El mensaje largo del Admin)
+                // Usamos el ID nuevo 'headerWelcomeBody'
+                var mensajeLargo = data.config.subtitulo || "Bienvenido al portal.";
+                document.getElementById('headerWelcomeBody').innerText = mensajeLargo;
+                
+                // Imagen de Perfil
+                var imgEl = document.getElementById('headerWelcomeImg');
+                var icoEl = document.getElementById('headerWelcomeIcon');
+                
+                if(data.config.imagen && data.config.imagen.trim() !== "") {
+                    imgEl.src = data.config.imagen; 
+                    imgEl.style.display = 'block'; 
+                    icoEl.style.display = 'none';
+                } else {
+                    imgEl.style.display = 'none'; 
+                    icoEl.style.display = 'block';
+                }
+            }
+
+            // LLAMADA A LA FUNCIÓN (SIN DEFINIRLA AQUÍ DENTRO)
+            renderAgendaUnificada(data.cursos, data.cumpleanos);
+
+            // ----------------------------------------------------
+            // 3. RENDERIZAR ANUNCIOS
+            // ----------------------------------------------------
+            var htmlAnuncios = ''; 
+            if(data.anuncios && data.anuncios.length > 0) { 
+                data.anuncios.forEach(function(anuncio, idx) { 
+                    var imgHtml = anuncio.imagen ? '<img src="'+anuncio.imagen+'" class="anuncio-img" alt="'+anuncio.titulo+'">' : '';
+                    htmlAnuncios += '<div class="anuncio-box custom-card p-0" onclick="abrirAnuncioModal('+idx+')">' + imgHtml + '<div class="p-3"><h6 class="fw-bold mb-1">'+anuncio.titulo+'</h6><small class="text-muted">'+anuncio.fechaTexto+'</small><p class="small text-truncate mt-1">'+anuncio.cuerpo+'</p></div></div>'; 
+                }); 
+                document.getElementById('contenedor-anuncios').innerHTML = htmlAnuncios; 
+                
+                // PopUp automático del primer anuncio
+                if(!sessionStorage.getItem('popupShown')) {
+                    verificarPopUpNuevoAnuncio(data.anuncios[0]);
+                    sessionStorage.setItem('popupShown', 'true');
+                }
+            } else {
+                document.getElementById('contenedor-anuncios').innerHTML = '<p class="text-muted small">No hay anuncios nuevos.</p>';
+            }
+
+            // ----------------------------------------------------
+            // 4. RENDERIZAR CURSOS Y ACTIVIDADES
+            // ----------------------------------------------------
+            var contEnCurso = document.getElementById('lista-en-curso'); 
+            var contPendiente = document.getElementById('lista-pendiente'); 
+            var contTerminado = document.getElementById('lista-terminado'); 
+            var contActividades = document.getElementById('lista-actividades');
+            
+            contEnCurso.innerHTML = '<p class="text-muted small ms-2">No hay cursos activos.</p>'; 
+            contPendiente.innerHTML = ''; 
+            contTerminado.innerHTML = ''; 
+            contActividades.innerHTML = '<p class="text-muted small ms-2">No hay actividades próximas.</p>';
+            
+            var hayEnCurso=false; var hayAct=false; 
+            
+            if (data.cursos) { 
+                data.cursos.forEach(function(c, index) { 
+                    if (c.esCurso) { 
+                        // --- ES CURSO OFICIAL ---
+                        var color = c.color || '#6c757d'; 
+                        var html = '<div class="card-custom p-3 border-start border-5" style="border-color:'+color+'!important" onclick="abrirDetalleCurso('+index+')"><div class="d-flex justify-content-between"><h6 class="mb-0 fw-bold text-truncate" title="'+c.nombre+'">'+c.nombre+'</h6><span class="badge bg-light text-dark border">'+c.horasAvance+'/'+c.horasTotales+' hrs</span></div><div class="progress my-2" style="height:6px"><div class="progress-bar" style="width:'+c.porcentaje+'%; background:'+color+'"></div></div><small class="text-muted">'+c.rangoFechas+'</small></div>'; 
+                        
+                        if(c.estado === 'en_curso') { 
+                            if(!hayEnCurso) { contEnCurso.innerHTML=''; hayEnCurso=true; } 
+                            contEnCurso.innerHTML+=html; 
+                        } else if(c.estado === 'pendiente') { 
+                            contPendiente.innerHTML+=html; 
+                        } else { 
+                            contTerminado.innerHTML+=html; 
+                        } 
+                    } else { 
+                        // --- ES ACTIVIDAD (Q&A, CHARLA) ---
+                        if(!hayAct) { contActividades.innerHTML=''; hayAct=true; } 
+                        var color = '#fd7e14'; // Naranja para actividades
+                        var hoy = new Date(); hoy.setHours(0,0,0,0); 
+                        
+                        // Buscar próxima fecha
+                        var prox = c.sesiones.find(function(s){ return s.fechaRaw >= hoy.getTime(); }); 
+                        
+                        var badge = '<span class="badge bg-secondary">Fin</span>'; 
+                        if(prox) { 
+                            var d = Math.ceil((prox.fechaRaw - hoy.getTime())/86400000); 
+                            if(d===0) badge = '<span class="badge bg-danger">Hoy</span>';
+                            else badge = '<span class="badge bg-primary">'+d+' días</span>'; 
+                        } 
+                        
+                        contActividades.innerHTML += '<div class="card-custom p-3 border-start border-5" style="border-color:'+color+'!important" onclick="abrirDetalleCurso('+index+')"><div class="d-flex justify-content-between"><div><h6 class="mb-1 fw-bold">'+c.nombre+'</h6><small>'+c.rangoFechas+'</small></div><div>'+badge+'</div></div></div>'; 
+                    } 
+                }); 
+            }
+
+            // 5. RENDERIZAR CONSULTAS (QA)
+            pintarQA(data.qa);
+
+        }).obtenerDatosDashboard();
+    }
+
+          // ----------------------------------------------------
+          // 2. RENDERIZAR LA NUEVA AGENDA (Carrusel a la derecha)
+          // ----------------------------------------------------
+          
+
+            // --- RENDERIZADO UNIFICADO: AGENDA + CUMPLEAÑOS (CORREGIDO) ---
+            function renderAgendaUnificada(cursos, cumpleanos) {
+                var container = document.getElementById('agendaUnificadaContainer');
+                if (!container) return;
+                container.innerHTML = "";
+
+                // 1. Preparamos los próximos 15 días
+                mapaAgendaGlobal = {}; // Usamos la variable global
+                var hoy = new Date(); hoy.setHours(0,0,0,0);
+
+                for (var i = 0; i < 15; i++) {
+                    var d = new Date(hoy); d.setDate(hoy.getDate() + i);
+                    var key = ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2);
+                    // Inicializamos el objeto del día
+                    mapaAgendaGlobal[key] = { fechaObj: d, fechaTexto: key, eventos: [], cumpleanos: [] };
+                }
+
+                // 2. Llenar con Clases
+                if (cursos) {
+                    cursos.forEach(c => {
+                        if (c.sesiones) c.sesiones.forEach(s => {
+                            if (mapaAgendaGlobal[s.fecha]) {
+                                // Guardamos TODOS los datos necesarios para el pop-up
+                                mapaAgendaGlobal[s.fecha].eventos.push({
+                                    tipo: 'clase',
+                                    curso: c.nombre,
+                                    color: c.color,
+                                    profesor: c.profesor,
+                                    sesion: s
+                                });
+                            }
+                        });
+                    });
+                }
+
+                // 3. Llenar con Cumpleaños
+                if (cumpleanos) {
+                    cumpleanos.forEach(c => {
+                        if (mapaAgendaGlobal[c.fecha]) {
+                            mapaAgendaGlobal[c.fecha].cumpleanos.push({
+                                nombre: c.nombre,
+                                tipo: 'cumple'
+                            });
+                        }
+                    });
+                }
+
+                // 4. Generar HTML Horizontal
+                var hayEventos = false;
+                Object.keys(mapaAgendaGlobal).forEach(key => {
+                    var dia = mapaAgendaGlobal[key];
+                    var totalC = dia.eventos.length;
+                    var totalK = dia.cumpleanos.length;
+                    
+                    // Verificamos si hay entregables en alguna de las sesiones del día
+                    var tieneEntregas = dia.eventos.some(function(e) { 
+                        return e.sesion.entregables && e.sesion.entregables.length > 0; 
+                    });
+                    
+                    var esHoy = (key === ("0" + hoy.getDate()).slice(-2) + "/" + ("0" + (hoy.getMonth() + 1)).slice(-2));
+
+                    // Mostrar solo si hay algo o es HOY
+                    if (totalC > 0 || totalK > 0 || esHoy) {
+                        hayEventos = true;
+                        var claseBday = totalK > 0 ? "is-bday" : "";
+                        var diaNombre = dia.fechaObj.toLocaleDateString('es-ES', { weekday: 'short' }).toUpperCase();
+                        var diaNum = dia.fechaObj.getDate();
+
+                        // Construir contenido de la tarjeta
+                        var htmlInfo = "";
+                        
+                        if (totalK > 0) {
+                            htmlInfo += `<span class="text-warning fw-bold me-1">🎂 ${totalK}</span>`;
+                            if(totalC > 0) htmlInfo += `<span class="text-muted">|</span> `;
+                        }
+                        
+                        if (totalC > 0) {
+                            htmlInfo += `<span class="ms-1">📚 ${totalC}</span>`;
+                        } else if (totalK === 0 && esHoy) {
+                            htmlInfo = "Libre";
+                        }
+                        
+                        if (tieneEntregas) htmlInfo += ` <span class="text-danger small">⚠️</span>`;
+
+                        // --- ¡AQUÍ ESTABA EL ERROR! ---
+                        // ANTES DECÍA: abrirCalendarioEnFecha(...)
+                        // AHORA DICE: abrirModalAgendaDia('${key}')
+                        container.innerHTML += `
+                            <div class="day-card ${claseBday}" onclick="abrirModalAgendaDia('${key}')">
+                                <div class="day-date">${diaNombre} ${diaNum}</div>
+                                <div class="day-info">${htmlInfo}</div>
+                            </div>`;
+                    }
+                });
+
+                if (!hayEventos) container.innerHTML = `<span class="text-muted small ps-2">Nada pendiente 🌴</span>`;
+            }
+
+          function mostrarCumpleanos(lista) {
+            var container = document.getElementById('birthday-container');
+            if(!container || !lista || lista.length === 0) return;
+
+            var hoy = new Date();
+            hoy.setHours(0,0,0,0);
+            
+            var mesActual = hoy.getMonth(); // 0 = Enero, 1 = Febrero, etc.
+            
+            // Nombres de meses para mostrar
+            var mesesAbr = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+            var mesesLargos = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+            
+            var validos = [];
+
+            // 1. FILTRADO Y PROCESAMIENTO
+            lista.forEach(function(p) {
+                // Formato esperado: "DD/MM"
+                var partes = p.fecha.split('/');
+                if(partes.length < 2) return;
+                
+                var dia = parseInt(partes[0]);
+                var mes = parseInt(partes[1]) - 1; // Ajuste para JS (0-11)
+
+                // CRITERIO CLAVE: Solo procesar si el mes coincide con el mes actual
+                if (mes !== mesActual) return; 
+
+                // Creamos fecha de este año
+                var fechaCumple = new Date(hoy.getFullYear(), mes, dia);
+                
+                // Calculamos diferencia en días
+                var diffTime = fechaCumple - hoy;
+                var diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                // CRITERIO DE TIEMPO:
+                // diffDays >= 0: Solo mostramos los que faltan (o son hoy). 
+                // Si quisieras ver los que ya pasaron este mes, quita esta condición.
+                if (diffDays >= 0) {
+                    validos.push({
+                        nombre: p.nombre,
+                        dia: dia,
+                        mes: mes,
+                        diffDays: diffDays, // Guardamos esto para ordenar
+                        esHoy: (diffDays === 0)
+                    });
+                }
+            });
+
+            // 2. ORDENAMIENTO (El más próximo primero)
+            validos.sort(function(a, b) {
+                return a.diffDays - b.diffDays;
+            });
+
+            // 3. RENDERIZADO
+            if (validos.length > 0) {
+                var tarjetasHTML = "";
+                validos.forEach(function(item) {
+                    // Etiqueta: "¡HOY!" o "14 Feb"
+                    var textoBadge = item.esHoy ? "¡HOY!" : (item.dia + " " + mesesAbr[item.mes]);
+                    
+                    var claseHoy = item.esHoy ? "birthday-today" : "";
+                    var icono = item.esHoy ? "bi-cake2-fill" : "bi-gift";
+                    
+                    // Acortar nombre (Primer Nombre + Primer Apellido)
+                    var nombreCorto = item.nombre;
+                    var partesNombre = item.nombre.split(' ');
+                    if(partesNombre.length >= 2) {
+                        nombreCorto = partesNombre[0] + " " + partesNombre[1];
+                    }
+
+                    tarjetasHTML += `
+                    <div class="birthday-card ${claseHoy}" title="${item.nombre}">
+                        <div class="b-icon"><i class="bi ${icono}"></i></div>
+                        <div class="b-name text-truncate" style="width: 90px;">${nombreCorto}</div>
+                        <div class="b-date">${textoBadge}</div>
+                    </div>`;
+                });
+
+                container.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <small class="text-uppercase text-secondary fw-bold ms-1" style="font-size:0.75rem;">
+                            <i class="bi bi-balloon-heart-fill text-danger me-1"></i> Cumpleaños de ${mesesLargos[mesActual]}
+                        </small>
+                    </div>
+                    <div class="agenda-scroller" style="padding-bottom: 5px;">
+                        ${tarjetasHTML}
+                    </div>
+                `;
+                container.style.display = 'block';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+    function verificarPopUpNuevoAnuncio(anuncio) {
+        if(!anuncio || !anuncio.fechaInicioISO) return;
+        var fechaPub = new Date(anuncio.fechaInicioISO);
+        var hoy = new Date();
+        var diffTime = Math.abs(hoy - fechaPub);
+        var diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+        if(diffDays <= 5) {
+            document.getElementById('popupTitulo').innerText = anuncio.titulo;
+            document.getElementById('popupCuerpo').innerHTML = renderMarkdown(anuncio.cuerpo);
+            document.getElementById('popupFecha').innerText = "Publicado: " + anuncio.fechaTexto;
+            if(anuncio.imagen) { document.getElementById('popupImg').src = anuncio.imagen; document.getElementById('popupImgCont').style.display = 'block'; } else { document.getElementById('popupImgCont').style.display = 'none'; }
+            new bootstrap.Modal(document.getElementById('modalPopUpAlerta')).show();
+        }
+    }
+
+    function generarAgendaHorizontal(cursos) {
+        var container = document.getElementById('agenda-scroller-container');
+        container.innerHTML = "";
+        var hoy = new Date(); hoy.setHours(0,0,0,0);
+        var fechaLimite = new Date(hoy); fechaLimite.setDate(hoy.getDate() + 15);
+        var actividadesMap = new Map();
+        
+        if(cursos) {
+            cursos.forEach(function(curso) {
+                if(curso.sesiones) {
+                    curso.sesiones.forEach(function(sesion) {
+                        if(sesion.fechaRaw >= hoy.getTime()) {
+                            var d = new Date(sesion.fechaRaw);
+                            if (d <= fechaLimite) {
+                                var key = d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+                                if(!actividadesMap.has(key)) { actividadesMap.set(key, { dateObj: d, eventos: [] }); }
+                                sesion.nombreCurso = curso.nombre;
+                                sesion.colorCurso = curso.color;
+                                sesion.infoProfesor = curso.profesor;
+                                actividadesMap.get(key).eventos.push(sesion);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+        var agendaFinal = Array.from(actividadesMap.values()).sort(function(a,b){ return a.dateObj - b.dateObj; });
+        
+        if(agendaFinal.length === 0) {
+            container.innerHTML = '<div class="w-100 text-center text-muted py-3">No hay actividades en los próximos 15 días.</div>';
+            return;
+        }
+        
+        agendaFinal.forEach(function(item) {
+            var date = item.dateObj;
+            var dayName = new Intl.DateTimeFormat('es-ES', { weekday: 'short' }).format(date).replace('.',''); 
+            var dayNum = date.getDate();
+            var pl = item.eventos.length > 1 ? 's' : '';
+            var btn = document.createElement('div');
+            btn.className = 'day-card';
+            btn.innerHTML = '<span class="day-name">'+dayName+'</span><span class="day-number">'+dayNum+'</span><div class="event-count">'+item.eventos.length+' evento'+pl+'</div>';
+            btn.onclick = function() { abrirModalAgendaDia(item.dateObj, item.eventos); };
+            container.appendChild(btn);
+        });
+    }
+
+    function abrirModalAgendaDia(dateObj, eventos) {
+        var titulo = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(dateObj);
+        document.getElementById('tituloAgendaDia').innerText = "Agenda: " + titulo;
+        var lista = document.getElementById('listaEventosDia');
+        lista.innerHTML = "";
+        eventos.sort(function(a,b){ return (a.hInicio || "00:00").localeCompare(b.hInicio || "00:00"); });
+        eventos.forEach(function(ev) {
+            var tema = ev.tema || "Sin tema";
+            var aula = ev.aula ? '<span class="badge bg-light text-dark border ms-2">'+ev.aula+'</span>' : "";
+            var safeEv = encodeURIComponent(JSON.stringify(ev));
+            
+            var item = document.createElement('button');
+            item.type = "button";
+            item.className = "list-group-item list-group-item-action py-3";
+            item.onclick = function() { abrirFichaDesdeAgenda(safeEv); };
+            item.innerHTML = '<div class="d-flex w-100 justify-content-between align-items-center"><small class="text-muted fw-bold">'+ev.hInicio+' - '+ev.hFin+'</small><small style="color:'+ev.colorCurso+'">● '+ev.nombreCurso+'</small></div><h6 class="mb-1 fw-bold mt-1">'+tema+'</h6><small class="text-muted"><i class="bi bi-person me-1"></i>'+(ev.infoProfesor || "TBA")+' '+aula+'</small>';
+            lista.appendChild(item);
+        });
+        new bootstrap.Modal(document.getElementById('modalAgendaDia')).show();
+    }
+
+    function abrirFichaDesdeAgenda(evEncoded) {
+        var ev = JSON.parse(decodeURIComponent(evEncoded));
+        bootstrap.Modal.getInstance(document.getElementById('modalAgendaDia')).hide();
+        var dInicio = new Date(ev.fechaRaw);
+        if(ev.hInicio) { var p=ev.hInicio.split(':'); dInicio.setHours(p[0],p[1]); }
+        var dFin = new Date(ev.fechaRaw);
+        if(ev.hFin) { var p=ev.hFin.split(':'); dFin.setHours(p[0],p[1]); }
+        
+        var lecturasProcesadas = []; 
+        var rawLectura = ev.lectura || ""; 
+        if (typeof rawLectura === 'string' && rawLectura.startsWith('[') && rawLectura.endsWith(']')) { 
+             try { lecturasProcesadas = JSON.parse(rawLectura); } catch(e) { lecturasProcesadas = [{titulo: rawLectura}]; } 
+        } else if (rawLectura) { 
+             lecturasProcesadas = [{titulo: rawLectura}]; 
+        } else if (ev.mapaLecturas) { 
+             lecturasProcesadas = Object.values(ev.mapaLecturas); 
+        }
+
+        var props = {
+            profesor: ev.infoProfesor, aula: ev.aula, tema: ev.tema,
+            entregables: (ev.entregables && Array.isArray(ev.entregables)) ? ev.entregables.map(function(e){return e.nombre;}).join(', ') : "",
+            indicaciones: ev.indicaciones, video: ev.video, lecturas: lecturasProcesadas, rawSesion: ev
+        };
+        abrirModalDetalleEvento(ev.nombreCurso, dInicio, dFin, props);
+    }
+
+    function iniciarCalendario() { 
+      var calendarEl = document.getElementById('calendar'); 
+      
+      // DETECTAR SI ES MÓVIL
+      var esMovil = window.innerWidth < 768;
+      
+      // CAMBIO: Ahora ambos usan 'dayGridMonth' (Cuadrícula), pero mantenemos la opción de lista en el botón
+      var vistaInicial = 'dayGridMonth';
+      
+      // Configuración de botones simplificada para móvil
+      var headerConfig = esMovil ? 
+          { left: 'prev,next', center: 'title', right: 'listMonth' } : // En móvil: Flechas izq, Título centro, Botón Lista der.
+          { left: 'prev,next today', center: 'title', right: 'dayGridMonth,listMonth' };
+
+      calendar = new FullCalendar.Calendar(calendarEl, { 
+        initialView: vistaInicial, 
+        locale: 'es', 
+        initialDate: new Date(), 
+        headerToolbar: headerConfig, 
+        height: 'auto', 
+        displayEventTime: !esMovil, // TRUCO: Ocultamos la hora (08:00) en los eventos del móvil para ahorrar espacio
+        
+        // Renderizado de eventos
+        eventContent: function(arg) { 
+          var color = arg.event.backgroundColor || '#3788d8'; 
+          
+          // Si estamos en vista de lista, no hacemos nada especial
+          if (arg.view.type === 'listMonth') {
+              return { domNodes: [] }; 
+          } else {
+              // VISTA DE CUADRÍCULA (GRID)
+              // En móvil renderizamos algo muy compacto
+              var html = '';
+              if (esMovil) {
+                  // MÓVIL: Solo texto pequeño, sin hora
+                  html = '<div class="mi-evento-card mobile-event" style="border-left-color:' + color + '">' + 
+                         '<span class="evento-titulo">' + arg.event.title + '</span></div>';
+              } else {
+                  // PC: Hora + Título
+                  var inicio = arg.event.start ? arg.event.start.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', hour12: false}) : '';
+                  html = '<div class="mi-evento-card" style="border-left-color:' + color + '">' + 
+                         '<span class="evento-hora">' + inicio + '</span> <span class="evento-titulo">' + arg.event.title + '</span></div>';
+              }
+              return { domNodes: [ stringToNode(html) ] }; 
+          }
+        }, 
+        eventClick: function(info) { abrirModalDetalleEvento(info.event.title, info.event.start, info.event.end, info.event.extendedProps); } 
+      }); 
+      
+      google.script.run.withSuccessHandler(function(events){ if(events) calendar.addEventSource(events); }).obtenerDatosCalendario(); 
+    }
+
+    function abrirDetalleCurso(index) { 
+       var curso = datosCursosGlobal[index]; if (!curso) return; 
+       document.getElementById('tituloDetalleCurso').innerText = curso.nombre; 
+       document.getElementById('headerDetalleCurso').style.backgroundColor = curso.color; 
+       document.getElementById('profesorDetalleCurso').innerText = curso.profesor || "TBA"; 
+       
+       var divProf = document.getElementById('profesorDetalleCurso');
+       var existingInfo = document.getElementById('extraInfoProfesor');
+       if(existingInfo) existingInfo.remove();
+
+       if (curso.infoProfesor) {
+          var p = curso.infoProfesor;
+          var htmlContact = '<div id="extraInfoProfesor" class="mt-2 small text-muted">';
+          var fixUrl = function(url) { if (!url) return "#"; var s = url.toString().trim(); if (s === "") return "#"; return s.startsWith("http") ? s : "https://" + s; };
+          if(p.email1) { var icon1 = p.pref == 1 ? '<i class="bi bi-star-fill text-warning me-1"></i>' : '<i class="bi bi-envelope me-1"></i>'; var style1 = p.pref == 1 ? 'fw-bold text-dark' : ''; htmlContact += '<div class="'+style1+'">'+icon1+' <a href="mailto:'+p.email1+'" class="text-decoration-none text-reset">'+p.email1+'</a></div>'; }
+          if(p.email2) { var icon2 = p.pref == 2 ? '<i class="bi bi-star-fill text-warning me-1"></i>' : '<i class="bi bi-envelope me-1"></i>'; var style2 = p.pref == 2 ? 'fw-bold text-dark' : ''; htmlContact += '<div class="'+style2+'">'+icon2+' <a href="mailto:'+p.email2+'" class="text-decoration-none text-reset">'+p.email2+'</a></div>'; }
+          if(p.celular) { var num = p.celular.toString().replace(/\D/g,''); htmlContact += '<div class="mt-1"><i class="bi bi-whatsapp text-success me-1"></i> <a href="https://wa.me/'+num+'" target="_blank" class="text-decoration-none text-reset">'+p.celular+'</a></div>'; }
+          if(p.linkedin) { htmlContact += '<div class="mt-1"><i class="bi bi-linkedin text-primary me-1"></i> <a href="'+fixUrl(p.linkedin)+'" target="_blank" class="text-decoration-none">Ver Linkedin</a></div>'; }
+          if(p.instagram) { htmlContact += '<div class="mt-1"><i class="bi bi-instagram text-danger me-1"></i> <a href="'+fixUrl(p.instagram)+'" target="_blank" class="text-decoration-none">Instagram</a></div>'; }
+          if(p.tiktok) { htmlContact += '<div class="mt-1"><i class="bi bi-tiktok text-dark me-1"></i> <a href="'+fixUrl(p.tiktok)+'" target="_blank" class="text-decoration-none">TikTok</a></div>'; }
+          htmlContact += '</div>';
+          divProf.insertAdjacentHTML('afterend', htmlContact);
+       }
+
+       var btnDrive = document.getElementById('btnDriveCurso'); if(curso.drive) { btnDrive.href = curso.drive; btnDrive.classList.remove('d-none'); } else { btnDrive.classList.add('d-none'); } 
+       var tbodyCrit = document.getElementById('tablaCalculadora'); tbodyCrit.innerHTML = ""; if (curso.criterios && curso.criterios.length > 0) { curso.criterios.forEach(function(crit) { var raw = parseFloat(crit.peso.toString().replace('%','')); var factor = (raw <= 1 && raw > 0) ? raw : (raw / 100); var label = (raw <= 1 && raw > 0) ? (raw * 100) + '%' : raw + '%'; tbodyCrit.innerHTML += '<tr><td>'+crit.agrupador+'</td><td>'+label+'</td><td><input type="number" class="form-control form-control-sm input-nota" data-peso="'+factor+'" min="0" max="20" placeholder="0" oninput="recalcularPromedio()"></td></tr>'; }); } else { tbodyCrit.innerHTML = "<tr><td colspan='3' class='text-center'>Sin pesos definidos</td></tr>"; } document.getElementById('resultadoPromedio').innerText = "-"; var divAlerta = document.getElementById('alertaAsistencia'); if (curso.esCurso) { if (curso.maxFaltas > 0) { divAlerta.innerHTML = '<div class="alert alert-warning d-flex align-items-center p-2"><i class="bi bi-exclamation-triangle-fill fs-4 me-3"></i><div><strong>Asistencia:</strong> Máximo <strong>'+curso.maxFaltas+' clases</strong> permitidas (20%).</div></div>'; } else { divAlerta.innerHTML = '<div class="alert alert-danger d-flex align-items-center p-2"><i class="bi bi-slash-circle-fill fs-4 me-3"></i><div><strong>Asistencia:</strong> No se permiten faltas.</div></div>'; } } else { divAlerta.innerHTML = ""; } 
+       var tbodyBib = document.getElementById('listaBibliografia'); tbodyBib.innerHTML = ""; if (curso.bibliografia && curso.bibliografia.length > 0) { curso.bibliografia.forEach(function(lib) { var idBadge = lib.id ? '<span class="badge bg-primary">'+lib.id+'</span>' : '<i class="bi bi-book text-muted"></i>'; var contenidoHTML = ""; if (lib.link && lib.link.trim() !== "") { contenidoHTML = '<a href="'+lib.link+'" target="_blank" class="text-decoration-none fw-bold text-primary text-break"><i class="bi bi-box-arrow-up-right me-1 small"></i>'+lib.texto+'</a>'; } else { contenidoHTML = linkify(lib.texto); } var etiquetas = lib.sesiones.map(function(f){return '<span class="badge bg-light text-dark border me-1">'+f+'</span>'}).join(''); tbodyBib.innerHTML += '<tr><td class="text-center align-middle" style="width: 60px;">'+idBadge+'</td><td class="align-middle">'+contenidoHTML+'</td><td class="align-middle text-end" style="width: 120px;">'+etiquetas+'</td></tr>'; }); } else { tbodyBib.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-3">Sin bibliografía asignada.</td></tr>'; } 
+       renderCronograma(curso, index); new bootstrap.Modal(document.getElementById('modalDetalleCurso')).show(); 
+    }
+
+    function renderCronograma(curso, index) { 
+       var tbody = document.getElementById('tablaCronograma'); tbody.innerHTML = ""; var evaluacionesHTML = ""; 
+       if (curso.sesiones) { 
+         curso.sesiones.forEach(function(s, sIndex) { 
+            let icons = ""; if (s.indicaciones) icons += '<i class="bi bi-megaphone-fill text-warning me-1"></i>'; if (s.lectura) icons += '<i class="bi bi-book-fill text-info me-1"></i>'; if (s.entregables.length > 0) icons += '<i class="bi bi-star-fill text-danger"></i>'; 
+            let link = '<span style="cursor:pointer" onclick="abrirModalActividadDesdeCronograma('+index+', '+sIndex+')" class="text-decoration-none fw-bold text-primary">'+s.fecha+'</span>'; 
+            var btnVideo = (s.video && s.video.trim() !== "") ? '<a href="'+s.video+'" target="_blank" class="btn btn-sm btn-danger py-0 px-2 rounded-pill"><i class="bi bi-play-fill me-1"></i>Ver</a>' : '-';
+            tbody.innerHTML += '<tr><td>'+link+'</td><td>'+s.tema+'</td><td><span class="badge bg-light text-dark border">'+(s.aula||"")+'</span></td><td>'+icons+'</td><td>'+btnVideo+'</td></tr>'; 
+            if(s.entregables.length > 0) { 
+                s.entregables.forEach(function(ent, eIndex) { 
+                   var deadlineHtml = ""; if (s.fechaRaw) { var now = new Date(); var deadline = new Date(s.fechaRaw); var hFinStr = s.hFin || "23:59"; var parts = hFinStr.split(":"); deadline.setHours(parseInt(parts[0]), parseInt(parts[1]), 59); var diff = deadline - now; if (diff < 0) { deadlineHtml = '<span class="badge bg-secondary">Cerrado</span>'; } else { var days = Math.ceil(diff / (1000 * 60 * 60 * 24)); var dayTxt = (days === 0 || days === 1) ? "hoy" : (days + " días"); deadlineHtml = '<span class="badge bg-danger"><i class="bi bi-alarm me-1"></i> '+dayTxt+'</span>'; } } 
+                   let infoClean = ent.info ? ent.info.replace(/(\*\*|__)/g, "").replace(/\[(.*?)\]\(.*?\)/g, "$1") : "";
+                   let infoPreview = infoClean ? '<div class="text-clamp-2 small text-muted mt-1"><i class="bi bi-info-circle me-1"></i>'+infoClean+'</div>' : '';
+                   evaluacionesHTML += '<div class="mb-3 p-3 border rounded bg-white shadow-sm evaluacion-card" onclick="abrirModalEntregable('+index+', '+sIndex+', '+eIndex+')"><div class="d-flex justify-content-between align-items-start"><div style="min-width: 0;" class="flex-grow-1"><h6 class="mb-1 fw-bold text-dark"><i class="bi bi-star-fill text-warning me-2"></i>'+ent.nombre+'</h6><small class="text-muted">Fecha: '+s.fecha+' | Peso: '+ent.peso+'</small>'+infoPreview+'</div><div class="ms-2 flex-shrink-0">'+deadlineHtml+'</div></div><div class="text-end mt-2"><small class="text-primary fw-bold" style="font-size: 0.75rem;">Ver detalles <i class="bi bi-chevron-right"></i></small></div></div>'; 
+                });
+            } 
+         }); 
+       } 
+       document.getElementById('listaEvaluaciones').innerHTML = evaluacionesHTML || "<p class='text-center text-muted'>Sin evaluaciones.</p>"; 
+    }
+
+    function abrirModalActividadDesdeCronograma(i, s) { 
+       var curso = datosCursosGlobal[i]; var sesion = curso.sesiones[s];
+       var lecturasProcesadas = []; var rawLectura = sesion.lectura || ""; 
+       if (typeof rawLectura === 'string' && rawLectura.startsWith('[') && rawLectura.endsWith(']')) { try { lecturasProcesadas = JSON.parse(rawLectura); } catch(e) { lecturasProcesadas = [{titulo: rawLectura}]; } } else if (rawLectura) { lecturasProcesadas = [{titulo: rawLectura}]; } else if (sesion.mapaLecturas) { lecturasProcesadas = Object.values(sesion.mapaLecturas); }
+       var dInicio = new Date(sesion.fechaRaw); var dFin = new Date(sesion.fechaRaw);
+       if(sesion.hInicio) { var p=sesion.hInicio.split(':'); dInicio.setHours(p[0],p[1]); } else { dInicio.setHours(0,0); }
+       if(sesion.hFin) { var p=sesion.hFin.split(':'); dFin.setHours(p[0],p[1]); } else { dFin.setHours(23,59); }
+       var props = { profesor: curso.profesor, aula: sesion.aula, tema: sesion.tema, entregables: (sesion.entregables && Array.isArray(sesion.entregables)) ? sesion.entregables.map(function(e){ return e.nombre; }).join(', ') : "", lecturas: lecturasProcesadas, indicaciones: sesion.indicaciones, video: sesion.video, rawSesion: sesion };
+       abrirModalDetalleEvento(curso.nombre, dInicio, dFin, props);
+    }
+
+    function abrirModalEntregable(cursoIdx, sesionIdx, entIdx) {
+       var curso = datosCursosGlobal[cursoIdx]; var sesion = curso.sesiones[sesionIdx]; var entregable = sesion.entregables[entIdx];
+       document.getElementById('tituloEntregableModal').innerText = curso.nombre; document.getElementById('nombreEntregableModal').innerText = entregable.nombre; document.getElementById('fechaEntregableModal').innerText = sesion.fecha + " | " + (sesion.hFin || ""); document.getElementById('pesoEntregableModal').innerText = "Peso: " + entregable.peso; document.getElementById('grupoEntregableModal').innerText = entregable.grupo || "General";
+       var notaEsp = entregable.info ? renderMarkdown(entregable.info) : "<em>No hay instrucciones específicas.</em>";
+       var notaGen = sesion.indicaciones ? renderMarkdown(sesion.indicaciones) : "<em>No hay indicaciones generales.</em>";
+       document.getElementById('infoEspecificaModal').innerHTML = notaEsp; document.getElementById('infoGeneralModal').innerHTML = notaGen;
+       new bootstrap.Modal(document.getElementById('modalEntregable')).show();
+    }
+
+    function abrirModalDetalleEvento(titulo, start, end, props) {
+       document.getElementById('modalTitulo').innerText = titulo;
+       
+       var esCumple = titulo.includes("🎂");
+       var pProf = document.getElementById('modalProfesor').closest('p');
+       var pAula = document.getElementById('modalAula').closest('p');
+       var pTema = document.getElementById('modalTema').closest('p');
+       var btnCurso = document.getElementById('btnIrACurso');
+       var divContenido = document.getElementById('modalContenidoDetalle');
+       var fechaStr = start ? start.toLocaleDateString() : '';
+
+       if (esCumple) {
+           // --- MODO FIESTA ---
+           pProf.style.display = 'none'; pAula.style.display = 'none'; pTema.style.display = 'none'; btnCurso.style.display = 'none';
+           document.getElementById('modalHorario').innerText = fechaStr;
+           var nombreCumpleanero = titulo.replace("🎂", "").trim();
+           divContenido.innerHTML = `<div class="text-center py-4"><div style="font-size: 3.5rem; animation: bounce 2s infinite;">🎉</div><h4 class="fw-bold text-warning mt-2">¡Feliz Cumpleaños!</h4><p class="text-muted mb-0">Hoy celebramos a <strong>${nombreCumpleanero}</strong>.</p></div>`;
+           var linkG = generarLinkGoogle(titulo, start, end, "Cumpleaños", "Día Especial"); document.getElementById('btnAddToGoogle').href = linkG;
+           var btnApple = document.getElementById('btnAddToApple'); btnApple.onclick = function(e) { if(e) e.preventDefault(); descargarICS(this); };
+       } else {
+           // --- MODO ACADÉMICO ---
+           pProf.style.display = 'block'; pAula.style.display = 'block'; pTema.style.display = 'block'; btnCurso.style.display = 'block';
+           
+           var h1 = start ? start.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '--:--'; 
+           var h2 = end ? end.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '--:--';
+           document.getElementById('modalHorario').innerText = fechaStr + " | " + h1 + " - " + h2;
+           document.getElementById('modalProfesor').innerText = props.profesor || '-';
+           document.getElementById('modalAula').innerText = props.aula || 'Virtual';
+           document.getElementById('modalTema').innerText = props.tema || 'Sin tema';
+
+           var htmlWeb = ""; var htmlICS = ""; var textGoogle = ""; 
+           if(props.profesor) { textGoogle += "👨‍🏫 Prof: " + props.profesor + "\n"; htmlICS += "<b>Profesor:</b> " + props.profesor + "<br>"; }
+           
+           // --- LECTURAS ---
+           var listaLecturas = [];
+           var rawLectura = props.lecturas || "";
+           if (typeof rawLectura === 'string' && rawLectura.trim().startsWith('[')) {
+               try { listaLecturas = JSON.parse(rawLectura); } catch(e) { listaLecturas = [{titulo: rawLectura}]; }
+           } else if (Array.isArray(rawLectura)) { listaLecturas = rawLectura; } 
+           else if (rawLectura) { listaLecturas = [{titulo: rawLectura}]; }
+
+           if (listaLecturas.length > 0) { 
+               htmlWeb += `<div class="mb-2"><strong class="text-primary"><i class="bi bi-book me-1"></i>Lecturas:</strong><ul class="mb-0 ps-3">`; 
+               textGoogle += "\n📖 LECTURAS:"; htmlICS += "<br><b>📖 LECTURAS:</b><ul>"; 
+               listaLecturas.forEach(function(l) { 
+                   var t = l.titulo || l.texto || "Lectura"; 
+                   var link = l.link || ""; 
+                   var txtWeb = link ? `<a href="${link}" target="_blank" class="text-decoration-none fw-bold text-primary">${t} <i class="bi bi-box-arrow-up-right small"></i></a>` : t; 
+                   htmlWeb += `<li>${txtWeb}</li>`; 
+                   textGoogle += "\n• " + t; 
+                   var txtICS = link ? `<a href="${link}">${t}</a>` : t; 
+                   htmlICS += `<li>${txtICS}</li>`; 
+               }); 
+               htmlWeb += `</ul></div>`; textGoogle += "\n"; htmlICS += "</ul>"; 
+           }
+           
+           // --- ENTREGABLES ---
+           var entTexto = ""; 
+           if (props.rawSesion && props.rawSesion.entregables && Array.isArray(props.rawSesion.entregables)) { entTexto = props.rawSesion.entregables.map(function(e){ return e.nombre; }).join(', '); } 
+           else { entTexto = props.entregables || ""; }
+           if (entTexto) { htmlWeb += `<div class="alert alert-danger py-2 mb-2"><i class="bi bi-exclamation-circle-fill me-2"></i><strong>Entregable:</strong> ${entTexto}</div>`; textGoogle += "⚠️ ENTREGABLE: " + entTexto + "\n"; htmlICS += "<b>⚠️ ENTREGABLE:</b> " + entTexto + "<br>"; }
+           
+           // ===============================================
+           // --- LIMPIEZA DE INDICACIONES (CORREGIDA) ---
+           // ===============================================
+           if (props.indicaciones) {
+               var textoInd = props.indicaciones;
+               
+               // 1. Eliminar el error específico "] [" o "]["
+               textoInd = textoInd.replace(/\]\s*\[/g, ''); 
+               
+               // 2. Si empieza con corchete, intentamos parsear JSON
+               if (typeof textoInd === 'string' && textoInd.trim().startsWith('[')) {
+                   try {
+                       var parsedInd = JSON.parse(textoInd);
+                       if (Array.isArray(parsedInd)) textoInd = parsedInd.join('\n\n');
+                   } catch(e) { 
+                       // 3. Si falla el JSON, hacemos limpieza manual agresiva
+                       // Reemplazamos "," por saltos de línea (típico de arrays)
+                       textoInd = textoInd.replace(/","|", "/g, '\n');
+                       // Quitamos corchetes y comillas de los extremos
+                       textoInd = textoInd.replace(/^\[+|\]+$/g, ''); // Quita [[ o ]]
+                       textoInd = textoInd.replace(/^"+|"+$/g, '');   // Quita "" al inicio/fin
+                   }
+               }
+               
+               // 4. Limpieza final de residuos por seguridad
+               textoInd = textoInd.replace(/^\[|\]$/g, '').trim();
+
+               htmlWeb += `<div class="mb-2 p-2 bg-light border rounded text-secondary"><i class="bi bi-megaphone-fill me-2 text-warning"></i>${renderMarkdown(textoInd)}</div>`; 
+               textGoogle += "📢 NOTA: " + textoInd + "\n"; 
+               htmlICS += "<b>NOTA:</b> " + textoInd + "<br>"; 
+           }
+           // ===============================================
+
+           if (props.video) { htmlWeb += `<div class="mt-3"><a href="${props.video}" target="_blank" class="btn btn-outline-danger w-100"><i class="bi bi-youtube me-2"></i> Ver Video de Enrique</a></div>`; }
+           
+           divContenido.innerHTML = htmlWeb;
+
+           // Links Exportar
+           var linkG = generarLinkGoogle(titulo, start, end, textGoogle, props.aula); 
+           document.getElementById('btnAddToGoogle').href = linkG;
+           var btnApple = document.getElementById('btnAddToApple'); 
+           btnApple.dataset.icsTitle = titulo; btnApple.dataset.icsDesc = textGoogle; btnApple.dataset.icsHtml = htmlICS; btnApple.dataset.icsLoc = props.aula; btnApple.dataset.icsStart = start.toISOString(); btnApple.dataset.icsEnd = end.toISOString();
+           btnApple.onclick = function(e) { if(e) e.preventDefault(); descargarICS(this); };
+
+           var btnCurso = document.getElementById('btnIrACurso'); 
+           btnCurso.onclick = function() { var index = datosCursosGlobal.findIndex(function(c) { return c.nombre === titulo; }); if (index !== -1) { bootstrap.Modal.getInstance(document.getElementById('eventoModal')).hide(); abrirDetalleCurso(index); } };
+       }
+       new bootstrap.Modal(document.getElementById('eventoModal')).show();
+    }
+
+
+    function abrirAnuncioModal(i) { 
+        var a = datosAnunciosGlobal[i]; 
+        document.getElementById('tituloAnuncioModal').innerText=a.titulo; 
+        document.getElementById('cuerpoAnuncioModal').innerHTML=renderMarkdown(a.cuerpo); 
+        var img=document.getElementById('imgAnuncioModal'); 
+        if(a.imagen){img.src=a.imagen; img.parentElement.style.display='block'}else{img.parentElement.style.display='none'}; 
+        document.getElementById('fechaAnuncioModal').innerText = a.fechaTexto || ""; 
+        new bootstrap.Modal(document.getElementById('modalAnuncio')).show(); 
+    }
+
+    // --- FUNCIÓN ZOOM (LIGHTBOX) ---
+    function abrirZoom(src) {
+        var img = document.getElementById('imgZoomFull');
+        img.src = src;
+        new bootstrap.Modal(document.getElementById('modalZoomImagen')).show();
+    }
+
+    // --- UTILS ---
+    function descargarICS(btn) {
+       var titulo = btn.dataset.icsTitle; var desc = btn.dataset.icsDesc; var descHtml = btn.dataset.icsHtml; var loc = btn.dataset.icsLoc; var start = btn.dataset.icsStart.replace(/-|:|\.\d\d\d/g, ""); var end = btn.dataset.icsEnd.replace(/-|:|\.\d\d\d/g, "");
+       var icsContent = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//PortalMBA//ES\nBEGIN:VEVENT\nSUMMARY:" + titulo + "\nDTSTART:" + start + "\nDTEND:" + end + "\nLOCATION:" + loc + "\nDESCRIPTION:" + desc.replace(/\n/g, "\\n") + "\nX-ALT-DESC;FMTTYPE=text/html:<!DOCTYPE html><html><body>" + descHtml + "</body></html>\nEND:VEVENT\nEND:VCALENDAR";
+       var blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' }); var link = document.createElement('a'); link.href = window.URL.createObjectURL(blob); link.setAttribute('download', 'evento.ics'); document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    }
+    function renderMarkdown(texto) { if (!texto) return "<em>Sin información.</em>"; var textoFormateado = texto.replace(/\n/g, '\n\n'); var html = marked.parse(textoFormateado, { breaks: true, gfm: true }); return '<div class="markdown-body">' + html + '</div>'; }
+    function linkify(inputText) { if (!inputText) return ""; var replacedText, replacePattern1, replacePattern2; replacePattern1 = /(\b(https?|ftp):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|])/gim; replacedText = inputText.replace(replacePattern1, '<a href="$1" target="_blank" class="text-decoration-none fw-bold">$1</a>'); replacePattern2 = /(^|[^\/])(www\.[\S]+(\b|$))/gim; replacedText = replacedText.replace(replacePattern2, '$1<a href="http://$2" target="_blank" class="text-decoration-none fw-bold">$2</a>'); return replacedText; }
+    function stringToNode(html) { var t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstChild; }
+    function generarLinkGoogle(tit,s,e,desc,loc) { var f=function(d){return d.toISOString().replace(/-|:|\.\d\d\d/g,"");}; if(!e) e=new Date(s.getTime()+3600000); return 'https://www.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(tit)+'&dates='+f(s)+'/'+f(e)+'&details='+encodeURIComponent(desc)+'&location='+encodeURIComponent(loc||""); }
+    function pintarQA(datosQA) { 
+    var contenedor = document.getElementById('accordionQA'); 
+    contenedor.innerHTML = ""; 
+    
+    if (datosQA && datosQA.length > 0) { 
+        datosQA.forEach(function(item, i) { 
+            var collapseId = "col" + i; 
+            var resp = renderMarkdown(item.respuesta); 
+            
+            // --- CAMBIO AQUÍ ---
+            // Usamos 'img-fluid w-100' para que ocupe todo el ancho y sea responsiva.
+            // Agregamos 'rounded' para bordes suaves y 'mt-3' para separarla del texto.
+            var img = item.imagen ? '<img src="'+item.imagen+'" class="img-fluid w-100 rounded shadow-sm mt-3 border" style="cursor: zoom-in;" onclick="abrirZoom(this.src)">' : ''; 
+            // -------------------
+
+            contenedor.innerHTML += '<div class="accordion-item qa-item"><h2 class="accordion-header"><button class="accordion-button collapsed fw-bold d-flex justify-content-between" type="button" data-bs-toggle="collapse" data-bs-target="#'+collapseId+'"><span class="me-auto">'+item.pregunta+'</span></button></h2><div id="'+collapseId+'" class="accordion-collapse collapse" data-bs-parent="#accordionQA"><div class="accordion-body">'+resp+' '+img+'<div class="mt-3 text-end"><button class="btn-vote" onclick="votar('+item.id+', this)"><i class="bi bi-heart-fill me-1"></i> <span id="voto-'+item.id+'">'+item.votos+'</span> Útil</button></div></div></div></div>'; 
+        }); 
+        } else { 
+        contenedor.innerHTML = '<div class="alert alert-light text-center">Sin preguntas.</div>'; 
+      } 
+    }
+    function votar(id,btn) { if(btn.classList.contains('voted'))return; btn.classList.add('voted'); var s=btn.querySelector('span'); s.innerText=parseInt(s.innerText)+1; google.script.run.votarPregunta(id); }
+    function filtrarGlobal() { 
+        var v = document.getElementById('globalSearch').value.toLowerCase(); 
+        
+        // CORRECCIÓN: Ahora incluimos '.card-custom' para filtrar también Cursos y Actividades
+        var selectores = '.anuncio-box, .qa-item, .card-custom';
+        
+        document.querySelectorAll(selectores).forEach(function(e){ 
+            // Si el texto de la tarjeta incluye lo que escribiste, se muestra (block), si no, se oculta (none)
+            e.style.display = e.innerText.toLowerCase().includes(v) ? 'block' : 'none'; 
+        }); 
+    }
+    function recalcularPromedio(){ var s=0; document.querySelectorAll('.input-nota').forEach(function(i){ var w=parseFloat(i.dataset.peso), v=parseFloat(i.value); if(!isNaN(v)) s+=v*w; }); var e=document.getElementById('resultadoPromedio'); e.innerText=s.toFixed(2); e.className="fw-bold fs-5 text-center "+(s>=13?"text-success":"text-danger"); }
+    function enviarConsulta() { var alumno = document.getElementById('realInput').value; var txt = document.getElementById('txtConsulta').value; if (!alumno) return Swal.fire('Error', 'Falta nombre', 'warning'); if (!txt) return Swal.fire('Error', 'Falta mensaje', 'warning'); localStorage.setItem('userName', alumno); var btn = document.querySelector('#modalConsulta .btn-primary'); btn.disabled = true; btn.innerText = "Enviando..."; google.script.run.withSuccessHandler(function() { Swal.fire('Enviado', '', 'success'); document.getElementById('txtConsulta').value = ""; bootstrap.Modal.getInstance(document.getElementById('modalConsulta')).hide(); btn.disabled = false; btn.innerText = "Enviar"; }).guardarConsulta(alumno, txt); }
+    
+    // --- FUNCIÓN GESTIONAR CAMPANA CORREGIDA ---
+    function gestionarCampana() { 
+        // CORRECCIÓN: Ahora verificamos si está activo. Si tiene email pero no está activo, mostramos formulario de alta.
+        if (!emailUsuarioGlobal || !estadoSuscripcionGlobal) { 
+            Swal.fire({ 
+                title: '📧 Activar Notificaciones', 
+                html: '<p>Recibe un resumen de tus pendientes cada quincena.</p><label class="form-label fw-bold mt-2">Ingresa tu correo electrónico:</label>', 
+                input: 'email', 
+                inputValue: emailUsuarioGlobal, // Pre-llenamos si ya lo teníamos
+                inputPlaceholder: 'ejemplo@correo.com',
+                showCancelButton: true,
+                confirmButtonText: 'Suscribirme',
+                cancelButtonText: 'Cancelar',
+                inputValidator: (value) => {
+                    if (!value) return '¡Necesitas escribir un correo!';
+                }
+            }).then(function(result) { 
+                if (result.isConfirmed && result.value) { 
+                    emailUsuarioGlobal = result.value; 
+                    localStorage.setItem('userEmail', emailUsuarioGlobal); 
+                    ejecutarSuscripcion('suscribir'); 
+                } 
+            }); 
+        } else { 
+            // CASO: REALMENTE SUSCRITO
+            Swal.fire({ 
+                title: 'Suscrito ✅', 
+                text: 'Tu correo actual: ' + emailUsuarioGlobal, 
+                showDenyButton: true, 
+                showCancelButton: true, 
+                confirmButtonText: 'Mantener', 
+                denyButtonText: 'Desuscribirme', 
+                cancelButtonText: 'Cerrar'
+            }).then(function(result) { 
+                if (result.isDenied) {
+                    ejecutarSuscripcion('desuscribir'); 
+                } else if (result.isConfirmed) {
+                    // Feedback para el botón mantener
+                    Swal.fire('Genial', 'Seguirás recibiendo las novedades.', 'success');
+                }
+            }); 
+        } 
+    }
+
+    // --- FUNCIÓN EJECUTAR ACCIÓN CON FEEDBACK ---
+    function ejecutarSuscripcion(acc) { 
+        // 1. Mostrar cargando
+        Swal.fire({ title: 'Procesando...', didOpen: () => { Swal.showLoading() }, allowOutsideClick: false });
+
+        google.script.run.withSuccessHandler(function(r){ 
+            Swal.close(); // Cerrar cargando
+
+            if(r === "SUSCRITO") {
+                estadoSuscripcionGlobal = true; 
+                Swal.fire('¡Suscrito!', 'Revisa tu bandeja de entrada, te enviamos una bienvenida.', 'success');
+            } 
+            else if (r === "DESUSCRITO") {
+                estadoSuscripcionGlobal = false; 
+                Swal.fire('Baja confirmada', 'Ya no recibirás correos.', 'info');
+            }
+            else {
+                // Caso error o no encontrado
+                estadoSuscripcionGlobal = false;
+                Swal.fire('Aviso', 'El estado de la suscripción cambió o hubo un error.', 'warning');
+            }
+            actualizarIconoCampana(); 
+        }).gestionarSuscripcion(emailUsuarioGlobal, acc); 
+    }
+    
+    function actualizarIconoCampana() { 
+        var icons = [document.getElementById('iconoCampana'), document.getElementById('iconoCampanaMovil')];
+        icons.forEach(function(i) {
+            if(i) {
+                if(estadoSuscripcionGlobal){
+                    // ESTADO ACTIVO: Amarillo y moviéndose
+                    i.classList.remove('text-secondary');
+                    i.classList.add('text-warning', 'bell-shake');
+                } else {
+                    // ESTADO INACTIVO: Gris y quieto
+                    i.classList.remove('text-warning', 'bell-shake');
+                    i.classList.add('text-secondary');
+                }
+            }
+        });
+    }
+    function verificarEstadoSuscripcion() { if(!emailUsuarioGlobal)return; google.script.run.withSuccessHandler(function(s){ estadoSuscripcionGlobal=s; actualizarIconoCampana(); }).verificarEstadoSuscripcion(emailUsuarioGlobal); }
+    
+    function setupAutocomplete() { 
+        var dataList = document.getElementById('datalistAlumnos');
+        if(!dataList) return;
+        dataList.innerHTML = '';
+        listaGlobalAlumnos.forEach(function(nombre) {
+            var option = document.createElement('option');
+            option.value = nombre;
+            dataList.appendChild(option);
+        });
+    }
+    // --- FUNCIÓN EXAMEN INGLÉS ---
+    function renderEnglishSchedule() {
+        const schedule = [
+            { mes: "Ene", inicio: "12/01", fin: "18/01", examen: "23/01", dateRef: "2026-01-23" },
+            { mes: "Feb", inicio: "09/02", fin: "15/02", examen: "20/02", dateRef: "2026-02-20" },
+            { mes: "Mar", inicio: "09/03", fin: "15/03", examen: "20/03", dateRef: "2026-03-20" },
+            { mes: "Abr", inicio: "13/04", fin: "19/04", examen: "24/04", dateRef: "2026-04-24" },
+            { mes: "May", inicio: "11/05", fin: "17/05", examen: "22/05", dateRef: "2026-05-22" },
+            { mes: "Jun", inicio: "08/06", fin: "14/06", examen: "19/06", dateRef: "2026-06-19" },
+            { mes: "Jul", inicio: "06/07", fin: "12/07", examen: "17/07", dateRef: "2026-07-17" },
+            { mes: "Ago", inicio: "10/08", fin: "16/08", examen: "21/08", dateRef: "2026-08-21" },
+            { mes: "Sep", inicio: "07/09", fin: "13/09", examen: "18/09", dateRef: "2026-09-18" },
+            { mes: "Oct", inicio: "05/10", fin: "11/10", examen: "16/10", dateRef: "2026-10-16" },
+            { mes: "Nov", inicio: "02/11", fin: "08/11", examen: "13/11", dateRef: "2026-11-13" }
+        ];
+
+        const tbody = document.getElementById('tablaInglesBody');
+        if(!tbody) return;
+        tbody.innerHTML = "";
+        
+        const today = new Date(); 
+
+        schedule.forEach(function(row) {
+            let fechaExamen = new Date(row.dateRef);
+            fechaExamen.setHours(23,59,59);
+            
+            let estadoBadge = '<span class="badge bg-secondary" style="font-size:0.65rem">Futuro</span>';
+            let rowClass = "";
+
+            if (today > fechaExamen) {
+                estadoBadge = '<span class="badge bg-light text-muted border" style="font-size:0.65rem">Pasado</span>';
+                rowClass = "table-light text-muted"; 
+            } else {
+                let diffTime = Math.abs(fechaExamen - today);
+                let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+                if (diffDays <= 30 && diffDays > 0) {
+                    estadoBadge = '<span class="badge bg-success" style="font-size:0.65rem">¡Próximo!</span>';
+                    rowClass = "table-warning fw-bold"; 
+                } else {
+                    estadoBadge = '<span class="badge bg-primary" style="font-size:0.65rem">Abierto</span>';
+                }
+            }
+
+            tbody.innerHTML += `
+                <tr class="${rowClass}">
+                    <td class="fw-bold">${row.mes}</td>
+                    <td>${row.inicio} - ${row.fin}</td>
+                    <td class="text-danger">${row.examen}</td>
+                    <td>${estadoBadge}</td>
+                </tr>
+            `;
+        });
+    }
+  
+          // --- CORRECCIÓN: RENDERIZADO DE AGENDA ---
+      function renderAgendaUnificada(cursos, cumpleanos) {
+          var container = document.getElementById('agendaUnificadaContainer');
+          if (!container) return;
+          container.innerHTML = "";
+
+          // 1. Limpiamos la memoria global
+          // (IMPORTANTE: NO poner 'var' aquí para usar la variable global)
+          mapaAgendaGlobal = {}; 
+          var hoy = new Date(); hoy.setHours(0,0,0,0);
+
+          for (var i = 0; i < 15; i++) {
+              var d = new Date(hoy); d.setDate(hoy.getDate() + i);
+              var key = ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2);
+              mapaAgendaGlobal[key] = { fechaObj: d, fechaTexto: key, eventos: [], cumpleanos: [] };
+          }
+
+          // 2. Llenar Clases
+          if (cursos) {
+              cursos.forEach(c => {
+                  if (c.sesiones) c.sesiones.forEach(s => {
+                      if (mapaAgendaGlobal[s.fecha]) {
+                          mapaAgendaGlobal[s.fecha].eventos.push({
+                              tipo: 'clase', curso: c.nombre, color: c.color, profesor: c.profesor, sesion: s
+                          });
+                      }
+                  });
+              });
+          }
+
+          // 3. Llenar Cumpleaños
+          if (cumpleanos) {
+              cumpleanos.forEach(c => {
+                  if (mapaAgendaGlobal[c.fecha]) {
+                      mapaAgendaGlobal[c.fecha].cumpleanos.push({ nombre: c.nombre, tipo: 'cumple' });
+                  }
+              });
+          }
+
+          // 4. Dibujar Tarjetas
+          var hayEventos = false;
+          Object.keys(mapaAgendaGlobal).forEach(key => {
+              var dia = mapaAgendaGlobal[key];
+              var totalC = dia.eventos.length;
+              var totalK = dia.cumpleanos.length;
+              var tieneEntregas = dia.eventos.some(e => e.sesion.entregables && e.sesion.entregables.length > 0);
+              var esHoy = (key === ("0" + hoy.getDate()).slice(-2) + "/" + ("0" + (hoy.getMonth() + 1)).slice(-2));
+
+              if (totalC > 0 || totalK > 0 || esHoy) {
+                  hayEventos = true;
+                  var claseBday = totalK > 0 ? "is-bday" : "";
+                  var diaNombre = dia.fechaObj.toLocaleDateString('es-ES', { weekday: 'short' }).toUpperCase();
+                  var diaNum = dia.fechaObj.getDate();
+
+                  var htmlInfo = "";
+                  if (totalK > 0) {
+                      htmlInfo += `<span class="text-warning fw-bold me-1">🎂 ${totalK}</span>`;
+                      if(totalC > 0) htmlInfo += `<span class="text-muted">|</span> `;
+                  }
+                  if (totalC > 0) htmlInfo += `<span class="ms-1">📚 ${totalC}</span>`;
+                  else if (totalK === 0 && esHoy) htmlInfo = "Libre";
+                  
+                  if (tieneEntregas) htmlInfo += ` <span class="text-danger small">⚠️</span>`;
+
+                  // === [AQUÍ ESTÁ EL CAMBIO CLAVE] ===
+                  // Antes llamaba a abrirCalendarioEnFecha. Ahora llama a abrirModalAgendaDia.
+                  container.innerHTML += `
+                      <div class="day-card ${claseBday}" onclick="abrirModalAgendaDia('${key}')">
+                          <div class="day-date">${diaNombre} ${diaNum}</div>
+                          <div class="day-info">${htmlInfo}</div>
+                      </div>`;
+              }
+          });
+
+          if (!hayEventos) container.innerHTML = `<span class="text-muted small ps-2">Nada pendiente 🌴</span>`;
+      }
+
+    // Helper para ir al calendario al hacer clic
+    function abrirCalendarioEnFecha(isoDate) {
+        var btnCal = document.querySelector('button[data-bs-target="#calendar-pane"]');
+        if(btnCal) {
+            var tab = new bootstrap.Tab(btnCal);
+            tab.show();
+            setTimeout(() => { if(calendar) calendar.gotoDate(isoDate); }, 300);
+        }
+    }
+
+    // ==========================================
+    // FUNCIÓN PARA ABRIR EL POP-UP DEL DÍA
+    // ==========================================
+    // --- FUNCIÓN CORREGIDA PARA TUS IDs DE HTML ---
+    function abrirModalAgendaDia(keyFecha) {
+        // 1. Recuperamos los datos de la memoria global usando la fecha
+        var diaData = mapaAgendaGlobal[keyFecha];
+        
+        if (!diaData) {
+            console.error("Error: No hay datos para la fecha " + keyFecha);
+            return;
+        }
+
+        // 2. Título (Usando tu ID 'tituloAgendaDia')
+        var opcionesFecha = { weekday: 'long', day: 'numeric', month: 'long' };
+        var textoFecha = diaData.fechaObj.toLocaleDateString('es-ES', opcionesFecha);
+        // Poner mayúscula inicial (ej: "lunes..." -> "Lunes...")
+        textoFecha = textoFecha.charAt(0).toUpperCase() + textoFecha.slice(1);
+        
+        var tituloEl = document.getElementById('tituloAgendaDia');
+        if(tituloEl) tituloEl.innerText = textoFecha;
+
+        // 3. Limpiar la lista (Usando tu ID 'listaEventosDia')
+        var listaContainer = document.getElementById('listaEventosDia');
+        if(!listaContainer) return;
+        listaContainer.innerHTML = "";
+
+        // 4. Renderizar CUMPLEAÑOS
+        if(diaData.cumpleanos && diaData.cumpleanos.length > 0) {
+            diaData.cumpleanos.forEach(function(c) {
+                // Creamos un elemento visual para el cumple
+                var div = document.createElement('div');
+                div.className = "list-group-item list-group-item-warning mb-1 rounded border-0";
+                div.style.cursor = "pointer";
+                div.innerHTML = '<div class="d-flex w-100 justify-content-between align-items-center"><h6 class="mb-0 fw-bold">🎂 ' + c.nombre + '</h6><small>Cumpleaños</small></div>';
+                
+                // Al hacer clic, abre el detalle "Fiesta"
+                div.onclick = function() {
+                    // Ocultamos el modal pequeño
+                    var modalPeque = bootstrap.Modal.getInstance(document.getElementById('modalAgendaDia'));
+                    if(modalPeque) modalPeque.hide();
+                    
+                    // Abrimos el modal grande con efecto fiesta
+                    setTimeout(function(){
+                        abrirModalDetalleEvento('🎂 ' + c.nombre, diaData.fechaObj, diaData.fechaObj, {aula:'Día Especial'});
+                    }, 150);
+                };
+                listaContainer.appendChild(div);
+            });
+        }
+
+        // 5. Renderizar CLASES / EVENTOS
+        if(diaData.eventos && diaData.eventos.length > 0) {
+            diaData.eventos.forEach(function(ev) {
+                var s = ev.sesion;
+                var hora = (s.hInicio || "--:--") + " - " + (s.hFin || "--:--");
+                var tieneEntrega = (s.entregables && s.entregables.length > 0);
+                
+                var itemBtn = document.createElement('button');
+                itemBtn.type = "button";
+                itemBtn.className = "list-group-item list-group-item-action py-2 mb-1 border rounded";
+                // Borde izquierdo del color del curso
+                itemBtn.style.borderLeft = "5px solid " + (ev.color || "#ccc");
+                
+                itemBtn.innerHTML = `
+                    <div class="d-flex w-100 justify-content-between">
+                        <small class="text-muted fw-bold">${hora}</small>
+                        ${tieneEntrega ? '<span class="badge bg-danger" style="font-size:0.6rem">Entregable</span>' : ''}
+                    </div>
+                    <h6 class="mb-1 fw-bold text-truncate" style="max-width: 95%;">${ev.curso}</h6>
+                    <small class="text-muted">${ev.sesion.tema || "Ver detalle"}</small>
+                `;
+
+                // Al hacer clic, abre el detalle del curso
+                itemBtn.onclick = function() {
+                    var modalPeque = bootstrap.Modal.getInstance(document.getElementById('modalAgendaDia'));
+                    if(modalPeque) modalPeque.hide();
+
+                    setTimeout(function(){
+                        // Reconstruimos fechas para el modal grande
+                        var start = new Date(s.fechaRaw);
+                        var props = { 
+                            profesor: ev.profesor, aula: s.aula, tema: s.tema, 
+                            entregables: s.entregables, indicaciones: s.indicaciones, 
+                            lecturas: s.lectura, video: s.video, rawSesion: s 
+                        };
+                        abrirModalDetalleEvento(ev.curso, start, start, props);
+                    }, 150);
+                };
+
+                listaContainer.appendChild(itemBtn);
+            });
+        }
+
+        // 6. Si no hay nada
+        if ((!diaData.cumpleanos || diaData.cumpleanos.length === 0) && (!diaData.eventos || diaData.eventos.length === 0)) {
+            listaContainer.innerHTML = '<div class="text-center text-muted py-4"><i class="bi bi-cup-hot fs-1"></i><br>¡Día libre!</div>';
+        }
+
+        // 7. Mostrar el Modal (Usando tu ID 'modalAgendaDia')
+        var myModal = new bootstrap.Modal(document.getElementById('modalAgendaDia'));
+        myModal.show();
+    }
+
+  </script>
+
+
+
+</body>
+</html>
